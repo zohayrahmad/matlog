@@ -277,12 +277,12 @@ function renderReport() {
           <h1>${escapeHtml(name)}</h1>
           <div class="muted">${beltInfo().name} belt${state.stripes ? `, ${state.stripes} stripe${state.stripes > 1 ? 's' : ''}` : ''}${state.profile.gym ? ' · ' + escapeHtml(state.profile.gym) : ''}</div>
         </div>
-        ${ringSVG(r.pct, { size: 84, stroke: 8, color: 'var(--blue)', track: 'var(--track)' })}
+        ${ringSVG(r.pct, { label: r.pct == null ? '—' : r.pct + '%', size: 84, stroke: 8, color: 'var(--blue)', track: 'var(--track)' })}
       </header>
 
       <section><h3>Summary</h3>
         <p>Training since ${d.since ? formatMonthYear(d.since) : '-'} (${d.months.toFixed(0)} months): <b>${d.all.count} sessions</b>, <b>${d.all.hours.toFixed(0)} mat hours</b>, <b>${d.all.rounds} live rounds</b>. Last 12 weeks: ${d.perWeek12.toFixed(1)} sessions a week.
-        ${nb ? `${nb.name}-belt readiness by common academy standards: <b>${r.pct}%</b> (${r.stage.label.toLowerCase()}).` : ''}</p>
+        ${r.pct != null ? `Legacy assessment <b>${r.pct}%</b> (${r.stage.label.toLowerCase()}).` : ''}</p>
       </section>
 
       <section><h3>Blue-belt checklist</h3>
@@ -290,7 +290,7 @@ function renderReport() {
       </section>
 
       <section><h3>Skill areas</h3>
-        <table class="report-table">${r.domains.map(dm => `<tr><td>${dm.label}</td><td>${Math.round(dm.pct * 100)}%</td><td>${dm.evidence ? `${dm.evidence.reps} positional rounds` : 'self-rated'}</td></tr>`).join('')}</table>
+        <table class="report-table">${r.domains.map(dm => `<tr><td>${dm.label}</td><td>${legacyPercent(dm.pct)}</td><td>${dm.evidence ? `${dm.evidence.reps} positional rounds` : 'self-rated'}</td></tr>`).join('')}</table>
         <p class="small muted">${d.reliable} of ${d.total} library moves rated "in rolls" or better.</p>
       </section>
 
@@ -306,7 +306,7 @@ function renderReport() {
       <section><h3>What I'm working on</h3>
         <ul class="report-list plain">
           ${d.focus.map(f => `<li>${escapeHtml(f.f.theme)} <i>(${f.st.tried} tried, ${f.st.worked} worked)</i></li>`).join('')}
-          ${d.topWork.map(([t, n]) => `<li>${tagLabel(t)} <i>(flagged in ${n} of the last 12 sessions)</i></li>`).join('')}
+          ${d.topWork.map(([t, n]) => `<li>${escapeHtml(tagLabel(t))} <i>(flagged in ${n} of the last 12 sessions)</i></li>`).join('')}
           ${d.taps.caughtBy[0] ? `<li>Defending ${subLabel(d.taps.caughtBy[0][0])} <i>(caught ${d.taps.caughtBy[0][1]}× recently)</i></li>` : ''}
         </ul>
       </section>
@@ -323,7 +323,7 @@ function reportText() {
   const lines = [
     `${state.profile.name || 'Training report'} · ${beltInfo().name} belt${state.stripes ? ` (${state.stripes} stripes)` : ''}${state.profile.gym ? ' · ' + state.profile.gym : ''}`,
     `${d.all.count} sessions, ${d.all.hours.toFixed(0)} mat hours, ${d.all.rounds} live rounds since ${d.since ? formatMonthYear(d.since) : '-'}. ${d.perWeek12.toFixed(1)}/week over the last 12 weeks.`,
-    `Blue-belt readiness: ${r.pct}% (${r.stage.label.toLowerCase()}).`,
+    r.pct == null ? 'No legacy score yet' : `Legacy assessment ${r.pct}% (${r.stage.label.toLowerCase()}).`,
     '',
     'Checklist:',
     ...r.checklist.map(c => `${c.status === 2 ? '✓' : c.status === 1 ? '~' : '○'} ${c.label}${c.evidence ? ` (${c.evidence})` : ''}`),

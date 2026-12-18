@@ -137,15 +137,14 @@ function greeting() {
 function heroCard(r, { link = true } = {}) {
   const nb = nextBelt();
   const goal = nb ? nb.id : 'black';
-  const stripes = [0, 1, 2, 3].map(i => `<i class="${i < r.predictedStripes ? 'on' : ''}"></i>`).join('');
   return `
     <button class="hero goal-${goal}" ${link ? 'data-act="go" data-to="progress"' : ''}>
       <div class="hero-body">
-        ${ringSVG(r.pct, { size: 108 })}
+        ${ringSVG(r.pct, { size: 108, label: r.pct == null ? '—' : r.pct + '%' })}
         <div>
-          <div class="eyebrow">${nb ? nb.name + ' belt readiness' : 'Progress'}</div>
-          <div class="hero-stage">${r.stage.label}</div>
-          <div class="hero-meta">Predicted level <span class="stripe-dots">${stripes}</span></div>
+          <div class="eyebrow">Legacy assessment</div>
+          <div class="hero-stage">${r.pct == null ? 'No score yet' : r.stage.label}</div>
+          <div class="hero-meta">${r.assessed} core moves rated</div>
         </div>
       </div>
       <div class="hero-foot">

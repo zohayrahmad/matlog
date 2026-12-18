@@ -393,9 +393,9 @@ function previewRestore(raw) {
     <table><thead><tr><th>Records</th><th>Device</th><th>Backup</th></tr></thead>
     <tbody>${rows.map(([name, count]) => `<tr><th>${name}</th><td>${count(state)}</td><td>${count(data)}</td></tr>`).join('')}</tbody></table>
     <p><b>${changed} rating${changed === 1 ? '' : 's'} would change.</b> All five levels keep their values. Undated ratings stay undated.</p>
-    ${uncertain ? `<p>${uncertain} sessions have unconfirmed discipline. Review them in Settings.</p>` : ''}
-    ${missing ? `<p>${missing} unlisted moves will stay in the backup data.</p>` : ''}
-    ${undated ? `<p>${undated} taps have no known date.</p>` : ''}
+    ${uncertain ? `<p>${uncertain} session${uncertain === 1 ? ' has' : 's have'} unconfirmed discipline. Review in Settings.</p>` : ''}
+    ${missing ? `<p>${missing} unlisted move${missing === 1 ? '' : 's'} will be preserved.</p>` : ''}
+    ${undated ? `<p>${undated} tap${undated === 1 ? ' has' : 's have'} no known date.</p>` : ''}
     <div class="sheet-actions">
       <button class="btn ghost" data-act="sheet-close">Cancel</button>
       <button class="btn" data-act="restore-confirm">Replace data</button>
@@ -423,7 +423,7 @@ function recoveryOptions() {
       options += `<button class="btn ghost block" data-act="recovery-preview" data-key="${slot}">${label} · Copy ${n + 1}</button>`;
     }
   }
-  return `${unknown ? `<p>${unknown} sessions have no confirmed discipline. Only confirm if all were no-gi.</p>
+  return `${unknown ? `<p>${unknown} session${unknown === 1 ? ' has' : 's have'} no confirmed discipline. Only confirm if all were no-gi.</p>
     <button class="btn ghost block" data-act="confirm-nogi">Confirm ${unknown} as no-gi</button>` : ''}
     ${options ? `<details class="recovery"><summary>Review local recovery copies</summary>${options}</details>` : ''}`;
 }

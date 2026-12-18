@@ -164,17 +164,17 @@ function domainScores() {
   const R = READINESS;
   const ev = positionalEvidence();
   return R.domains.map(d => {
-    const states = d.moves.map(id => moveState(id));
-    const avg = states.reduce((a, s) => a + R.stateScore[s], 0) / states.length;
-    const selfPct = Math.min(avg / R.domainReadyAt, 1);
+    const states = d.moves.map(moveState).filter(level => level > 0);
+    const avg = states.length ? states.reduce((a, s) => a + R.stateScore[s], 0) / states.length : null;
+    const selfPct = avg == null ? null : Math.min(avg / R.domainReadyAt, 1);
     // Real results from positional rounds outweigh self-rating once there are enough reps.
     const evidence = ev[d.id] || null;
-    const pct = evidence ? selfPct * 0.4 + evidence.score * 0.6 : selfPct;
+    const pct = !evidence ? selfPct : selfPct == null ? evidence.score : selfPct * 0.4 + evidence.score * 0.6;
     const weakest = d.moves
       .map(id => ({ move: moveById(id), s: moveState(id) }))
       .sort((a, b) => a.s - b.s)
       .slice(0, 3);
-    return { ...d, avg, selfPct, evidence, pct, weakest };
+    return { ...d, assessed: states.length, avg, selfPct, evidence, pct, weakest };
   });
 }
 
@@ -217,9 +217,15 @@ function blueBeltChecklist(ctx) {
   ];
 }
 
+function legacyPercent(value) {
+  return value == null ? 'Unassessed' : Math.round(value * 100) + '%';
+}
+
 function calcReadiness() {
   const R = READINESS;
-  const all = totals(state.sessions);
+  // The legacy report includes unconfirmed history, but excludes known gi sessions.
+  const sessions = state.sessions.filter(s => disciplineOf(s) !== 'gi');
+  const all = totals(sessions);
   const today = todayISO();
 
   // Mat time: hours carry most of it, live rounds the rest.
@@ -227,10 +233,12 @@ function calcReadiness() {
 
   // Skill: weighted domain coverage of the blue-belt core.
   const domains = domainScores();
-  const skillScore = domains.reduce((a, d) => a + d.pct * d.weight, 0);
+  const assessed = domains.filter(d => d.pct != null);
+  const weight = assessed.reduce((a, d) => a + d.weight, 0);
+  const skillScore = weight ? assessed.reduce((a, d) => a + d.pct * d.weight, 0) / weight : null;
 
   // Live: how rolls have felt lately (needs at least 3 rated sessions).
-  const rated = state.sessions.filter(s => s.feel).slice(0, 10);
+  const rated = sessions.filter(s => s.feel).slice(0, 10);
   const avgFeel = rated.length ? rated.reduce((a, s) => a + s.feel, 0) / rated.length : null;
   const feelScore = rated.length >= 3 ? Math.min((avgFeel - 1) / 2, 1) : null;
   const rolls = rollStats(recentSessions(90));
@@ -239,7 +247,7 @@ function calcReadiness() {
 
   // Consistency: sessions over the last 12 weeks vs 2/week.
   const from12 = addDays(weekStart(today), -7 * (R.consistencyWeeks - 1));
-  const recent = sessionsBetween(from12, addDays(today, 1)).length;
+  const recent = sessions.filter(s => s.date >= from12 && s.date <= today).length;
   const weeksElapsed = R.consistencyWeeks - 1 + (daysBetween(weekStart(today), today) + 1) / 7;
   const perWeek12 = recent / weeksElapsed;
   const consistencyScore = Math.min(perWeek12 / R.consistencyPerWeek, 1);
@@ -250,14 +258,14 @@ function calcReadiness() {
     if (scores[k] == null) return;   // missing pillar: weight spreads over the rest
     wSum += p.weight; total += scores[k] * p.weight;
   });
-  const pct = Math.round((total / wSum) * 100);
+  const pct = all.count || weight ? Math.round((total / wSum) * 100) : null;
   const stage = [...R.stages].reverse().find(s => pct >= s.min);
 
   // Projection for the mat-time benchmark, which is the slowest pillar to move.
   const hoursLeft = Math.max(0, R.hoursTarget - all.hours);
   const last8from = addDays(weekStart(today), -7 * 7);
-  const recentHoursPerWeek = totals(sessionsBetween(last8from, addDays(today, 1))).hours / (7 + (daysBetween(weekStart(today), today) + 1) / 7);
-  const avgSessionHours = state.sessions.length ? totals(state.sessions.slice(0, 10)).hours / Math.min(10, state.sessions.length) : 1.25;
+  const recentHoursPerWeek = totals(sessions.filter(s => s.date >= last8from && s.date <= today)).hours / (7 + (daysBetween(weekStart(today), today) + 1) / 7);
+  const avgSessionHours = sessions.length ? totals(sessions.slice(0, 10)).hours / Math.min(10, sessions.length) : 1.25;
   const projectAt = perWeekHours => perWeekHours > 0 ? addDays(today, Math.ceil((hoursLeft / perWeekHours) * 7)) : null;
   const projection = {
     hoursLeft,
@@ -276,7 +284,7 @@ function calcReadiness() {
 
   return {
     pct, stage,
-    predictedStripes: stage.stripes,
+    assessed: domains.reduce((n, d) => n + d.assessed, 0),
     pillars: Object.entries(R.pillars).map(([k, p]) => ({ id: k, ...p, score: scores[k] })),
     domains, checklist, projection,
     hours: all.hours, rounds: all.rounds, sessions: all.count,
@@ -468,7 +476,7 @@ function formatMonthYear(d) { return formatDate(d, { month: 'long', year: 'numer
    ========================================================= */
 function recentSessions(days) {
   const from = addDays(todayISO(), -days);
-  return state.sessions.filter(s => s.date > from);
+  return state.sessions.filter(s => s.date > from && disciplineOf(s) !== 'gi');
 }
 
 // s.rolls = { peer: { win: 2, even: 1 }, ... }
@@ -564,7 +572,7 @@ function drillQueue(mode = 'partner') {
   if (fading) add({ id: 'mv-' + fading.move.id, name: fading.move.name, dose: '5 reps each side', secs: 90, moves: [fading.move.id], why: `Not worked in ${fading.days} days` });
   if (focus && items.length < 5) add({ id: 'focus', name: focus.theme, dose: 'Set it up 5 times with light resistance', secs: 120, moves: [], why: 'Your #1 focus' });
   if (items.length < 3) {
-    const weakest = domainScores().sort((a, b) => a.pct - b.pct)[0];
+    const weakest = domainScores().filter(d => d.pct != null).sort((a, b) => a.pct - b.pct)[0];
     const m = weakest && weakest.weakest[0] && weakest.weakest[0].move;
     if (m) add({ id: 'mv-' + m.id, name: m.name, dose: '10 reps each side', secs: 150, moves: [m.id], why: `Weakest area: ${weakest.label.toLowerCase()}` });
   }

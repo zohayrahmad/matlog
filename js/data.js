@@ -285,7 +285,7 @@ const READINESS = {
   roundsTarget: 500,         // ~150 classes x 3-4 rounds
   consistencyWeeks: 12,
   consistencyPerWeek: 2,     // "consistent" = 2+ sessions/week
-  stateScore: [0, 0.25, 0.5, 0.8, 1],
+  stateScore: [null, 0.25, 0.5, 0.8, 1], // legacy weights only, never applied to Unknown
   domainReadyAt: 0.7,        // average of "drilling"..."in rolls" across the core
   pillars: {
     time:        { weight: 0.35, label: 'Mat time' },

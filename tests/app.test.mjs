@@ -78,6 +78,7 @@ test('submission names normalise', () => {
 
 test('readiness stays in range and responds to inputs', () => {
   const app = boot();
+  app.run('state.moves.e1.state = 1');
   const r0 = app.run('calcReadiness()');
   assert.ok(r0.pct >= 0 && r0.pct <= 100);
   assert.equal(r0.pillars.find(p => p.id === 'live').score, null, 'no feel ratings -> live pillar excluded');
@@ -304,4 +305,18 @@ test('older reviews survive and a pre-existing safety copy is never overwritten'
   app.store.matlog_v1 = 'changed in a different tab';
   assert.equal(app.run('saveState()'), false);
   assert.equal(app.store.matlog_v1, 'changed in a different tab');
+});
+
+test('legacy assessment excludes unknowns, separates coverage, and keeps the live threshold at 3', () => {
+  const app = loadApp({}, NOW);
+  assert.equal(app.run('calcReadiness().pct'), null);
+  assert.equal(app.run('domainScores()[0].avg'), null);
+  app.run('state.moves.e1.state = 2');
+  assert.equal(app.run('domainScores()[0].avg'), 0.5);
+  assert.equal(app.run('calcReadiness().assessed'), 1);
+  assert.equal(app.run("countAt(['e1', 'e2'], 3)"), 0);
+  app.run('state.moves.e1.state = 3; state.moves.e2.state = 4');
+  assert.equal(app.run("countAt(['e1', 'e2'], 3)"), 2);
+  assert.equal(app.run("countAt(['e1', 'e2'], 4)"), 1);
+  assert.equal(boot(v4).run('calcReadiness().sessions'), 2);
 });

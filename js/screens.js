@@ -95,7 +95,7 @@ function renderLog() {
 function renderSkills() {
   return `
     <h1 class="screen-title">Skills</h1>
-    <p class="screen-sub">${ui.skillsTab === 'plan' ? 'Your go-to moves from every key position. Blue belts have an answer everywhere.' : 'Rate each move honestly. It drives your readiness score.'}</p>
+    <p class="screen-sub">${ui.skillsTab === 'plan' ? 'Your go-to moves from every key position. Blue belts have an answer everywhere.' : 'Your ratings inform the legacy assessment.'}</p>
     <div class="seg" style="margin-bottom:16px">
       <button class="${ui.skillsTab === 'plan' ? 'on' : ''}" data-act="skills-tab" data-v="plan">Game plan</button>
       <button class="${ui.skillsTab === 'library' ? 'on' : ''}" data-act="skills-tab" data-v="library">Library</button>
@@ -136,10 +136,10 @@ function libraryOverviewHTML() {
   const domains = domainScores();
   return `
     <div class="card">
-      <div class="card-title">Blue-belt core</div>
+      <div class="card-title">Legacy assessment</div>
       ${domains.map(d => `
         <div class="hbar" data-tip="${escapeHtml(d.why)}">
-          <span>${d.label}</span><span class="val">${Math.round(d.pct * 100)}%</span>
+          <span>${d.label}</span><span class="val">${legacyPercent(d.pct)}</span>
           ${meterHTML(d.pct)}
         </div>`).join('')}
     </div>`;
@@ -382,7 +382,7 @@ function renderReview() {
 function pillarDetail(p, r) {
   switch (p.id) {
     case 'time': return `${r.hours.toFixed(0)}h of ~${READINESS.hoursTarget}h, ${r.rounds} of ~${READINESS.roundsTarget} live rounds`;
-    case 'skill': return `Your ratings across ${READINESS.domains.reduce((a, d) => a + d.moves.length, 0)} blue-belt core moves`;
+    case 'skill': return `${r.assessed} rated out of ${READINESS.domains.reduce((a, d) => a + d.moves.length, 0)} blue-belt core moves`;
     case 'live': {
       const n = Object.values(r.rolls).reduce((a, x) => a + x.n, 0);
       const parts = [];
@@ -432,11 +432,11 @@ function renderProgress() {
   return `
     <div class="back-row">
       <button class="icon-btn" data-act="go" data-to="home" aria-label="Back">${ICON.back}</button>
-      <span class="eyebrow">${nb ? nb.name + ' belt readiness' : 'Progress'}</span>
+      <span class="eyebrow">Legacy assessment</span>
     </div>
     ${heroCard(r, { link: false })}
 
-    ${r.unratedNew ? `<button class="banner" data-act="rate-new"><div style="flex:1"><div class="t">${r.unratedNew} core moves unrated</div><div class="s">Your score is lower than it should be until you rate them.</div></div><span class="chev">${ICON.chev}</span></button>` : ''}
+    ${r.unratedNew ? `<button class="banner" data-act="rate-new"><div style="flex:1"><div class="t">${r.unratedNew} core moves unrated</div><div class="s">Unrated moves stay outside the average.</div></div><span class="chev">${ICON.chev}</span></button>` : ''}
 
     <div class="card">
       <div class="card-title">What the score is made of</div>
@@ -446,7 +446,7 @@ function renderProgress() {
           ${meterHTML(p.score || 0, p.id === 'skill' ? '' : p.id === 'time' ? 'accent' : 'green')}
           <div class="detail">${pillarDetail(p, r)}</div>
         </div>`).join('')}
-      <div class="small muted">Actual rank: ${beltInfo().name}${state.stripes ? `, ${state.stripes} stripe${state.stripes > 1 ? 's' : ''}` : ''}. ${(r.monthsAtBelt).toFixed(0)} months at this belt. Promotion is always your coach's call. This shows where a typical academy would place you.</div>
+      <div class="small muted">Actual rank: ${beltInfo().name}${state.stripes ? `, ${state.stripes} stripe${state.stripes > 1 ? 's' : ''}` : ''}. ${(r.monthsAtBelt).toFixed(0)} months at this belt. Promotion is always your coach's call. The legacy score includes sessions with unconfirmed discipline. Scores from different assessment methods cannot be compared.</div>
     </div>
 
     <div class="card">
@@ -469,7 +469,7 @@ function renderProgress() {
     <div class="section-head"><h2>Skill areas</h2></div>
     ${r.domains.map(d => `
       <div class="card tight">
-        <div class="row between"><b style="font-size:14px">${d.label}</b><span class="small muted">${Math.round(d.pct * 100)}% · weight ${Math.round(d.weight * 100)}%</span></div>
+        <div class="row between"><b style="font-size:14px">${d.label}</b><span class="small muted">${legacyPercent(d.pct)} · weight ${Math.round(d.weight * 100)}%</span></div>
         <div style="margin:8px 0">${meterHTML(d.pct)}</div>
         <div class="small muted">${d.why}${d.evidence ? ` · <b>based on ${d.evidence.reps} positional rounds</b> + your ratings` : ''}</div>
         ${d.pct < 1 ? `<div class="chips" style="margin-top:8px">${d.weakest.filter(w => w.move).map(w => `<button class="chip sm" data-act="move-open" data-id="${w.move.id}">${escapeHtml(w.move.name)} · ${STATE_LABELS[w.s]}</button>`).join('')}</div>` : ''}
@@ -495,7 +495,7 @@ function renderProgress() {
           <li><b>Consistency (10%).</b> Attendance is the most cited non-technical factor.</li>
         </ul>
         <p><b>Evidence beats self-rating.</b> With 5+ positional rounds in an area, real success rates make up 60% of that area's score. With 6+ logged rolls, results against higher, similar and newer partners make up most of the live score.</p>
-        <p>Predicted stripes use the common rule of thumb that each white-belt stripe is about 20% of the journey. Some gyms don't use stripes at all.</p>
+        <p>Unknown ratings are excluded. Areas without ratings or positional evidence have no weight.</p>
         <p class="small">Sources: ${READINESS.sources.map(s => `<a href="${s.url}" target="_blank" rel="noopener">${s.label}</a>`).join(' · ')}</p>
       </details>
     </div>

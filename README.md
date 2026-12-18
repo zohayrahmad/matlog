@@ -13,7 +13,7 @@ After that, updates merged into `main` arrive automatically the next time you op
 
 ## What's in it
 - **30-second log.** Tap through session type, length, rounds, how the rolls went and energy. Or tap **Say it** and describe the session: Mat Log fills in length, rounds, taps, what to work on, moves and injuries from your words. Optional extras: who you rolled with (higher, similar or newer, and who won), positional rounds, focus check-ins, a tap tally and notes.
-- **Blue belt readiness.** A score built from mat time, skill, live performance and consistency, using widely shared standards. Real results from positional rounds and rolls override self-ratings once there's enough data. It includes a checklist, a predicted stripe level and a projected date.
+- **Blue belt readiness.** A score built from mat time, skill, live performance and consistency, using widely shared standards. Real results from positional rounds and rolls override self-ratings once there's enough data. The legacy assessment includes a checklist and a projected mat-time benchmark. Unassessed moves are excluded from averages.
 - **Drill queue.** 10-minute partner or solo queues built from your weak spots, with a timer that keeps the screen awake.
 - **Competition mode.** A countdown with a prep plan by phase, A-game rehearsal from your game plan, weigh-ins and a match log.
 - **Coach report.** A one-page summary to share or print as a PDF.
@@ -24,7 +24,8 @@ After that, updates merged into `main` arrive automatically the next time you op
 ## Data
 - Everything lives on the device (`localStorage`, key `matlog_v1`). Nothing is sent anywhere.
 - **Settings → Back up** saves a JSON file to Files or iCloud. It's insurance against losing the phone; you don't need it for updates.
-- Upgrades never drop data. Before a format upgrade, the old data is copied to `matlog_v1_pre_v<version>`, and restoring a backup keeps the previous data in `matlog_v1_before_restore`.
+- Schema 5 reads older full-state backups from versions 1–4. Device upgrades preserve the original JSON in `matlog_v1_pre_v5`. Restores preview changes and keep the previous save in `matlog_v1_before_restore`. Numbered copies preserve earlier snapshots. Review them in Settings → Your data. If storage is full, keep site data and free space elsewhere.
+- Ratings remain at `moves[id].state` from 0 (Unknown) to 4 (Reliable). A rating of 3 means In rolls. Migration adds no achievement dates. Sessions without explicit discipline are marked unknown. Confirm them together only if all were no-gi.
 
 ## Code
 | File | Purpose |
