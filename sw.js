@@ -2,12 +2,12 @@
    App files are network-first: online you always get the latest version,
    offline you get the last cached copy. Fonts are cache-first.
    Your training data lives in localStorage and is never touched here. */
-const CACHE = 'matlog-v4';
+const CACHE = 'matlog-v5';
 const CORE = [
-  './', './index.html', './manifest.webmanifest', './css/app.css?v=4',
-  './js/data.js?v=4', './js/store.js?v=4', './js/analytics.js?v=4', './js/charts.js?v=4',
-  './js/ui.js?v=4', './js/screens.js?v=4', './js/tools.js?v=4', './js/main.js?v=4',
-  './icons/icon-192.png', './icons/apple-touch-icon.png', './icons/icon.svg',
+  './', './index.html', './manifest.webmanifest', './css/app.css?v=5',
+  './js/data.js?v=5', './js/store.js?v=5', './js/analytics.js?v=5', './js/charts.js?v=5',
+  './js/ui.js?v=5', './js/screens.js?v=5', './js/tools.js?v=5', './js/main.js?v=5',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon.svg',
 ];
 
 self.addEventListener('install', e => {
@@ -17,7 +17,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => /^matlog-v[0-9]+$/.test(k) && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

@@ -5,13 +5,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export function loadApp(initialStorage = {}, now) {
+export function loadApp(initialStorage = {}, now, failKey) {
   const store = { ...initialStorage };
   const ctx = {
     console,
     localStorage: {
       getItem: k => (k in store ? store[k] : null),
-      setItem: (k, v) => { store[k] = String(v); },
+      setItem: (k, v) => { if (k === failKey) throw Error('quota'); store[k] = String(v); },
       removeItem: k => { delete store[k]; },
     },
   };

@@ -27,14 +27,14 @@ const boot = (data = v1) => loadApp({ matlog_v1: JSON.stringify(data) }, NOW);
 test('migration keeps every record and original text', () => {
   const app = boot();
   const s = app.run('state');
-  assert.equal(s.schemaVersion, 4);
+  assert.equal(s.schemaVersion, 5);
   assert.deepEqual(s.sessions.map(x => x.id), ['ses_2', 'ses_1', 'seed_0']);
   assert.equal(s.taps.length, 1);
   assert.equal(s.customMoves.length, 2);
   assert.equal(s.moves.e2.state, 4);
   assert.equal(s.sessions[0].legacy.stuck, 'protecting my guard on bottom, finishing subs');
   assert.equal(s.sessions[0].legacy.fix, 'stand up still');
-  assert.ok(app.store.matlog_v1_pre_v4, 'pre-upgrade copy saved');
+  assert.ok(app.store.matlog_v1_pre_v5, 'pre-upgrade copy saved');
 });
 
 test('legacy stuck/fix text becomes structured tags', () => {
@@ -56,7 +56,7 @@ test('migration is idempotent', () => {
 test('unreadable storage is parked, not overwritten', () => {
   const app = loadApp({ matlog_v1: '{not json' }, NOW);
   assert.equal(app.run('state.sessions.length'), 0);
-  assert.ok(Object.keys(app.store).some(k => k.startsWith('matlog_v1_unreadable_')));
+  assert.ok(Object.keys(app.store).some(k => k.startsWith('matlog_v1_unreadable')));
 });
 
 test('fresh install has no sample sessions', () => {
@@ -115,10 +115,11 @@ test('monthly review compares with the previous month', () => {
   assert.equal(r.taps.caughtBy[0][0], 'rnc');
 });
 
-test('no gi anywhere: field dropped, categories renamed', () => {
+test('historical discipline retained outside the no-gi catalogue, categories renamed', () => {
   const app = boot({ ...v1, sessions: [{ ...v1.sessions[0], gi: 'gi' }] });
   const s = app.run('state');
-  assert.equal('gi' in s.sessions[0], false);
+  assert.equal(s.sessions[0].gi, 'gi');
+  assert.equal(s.sessions[0].discipline, 'gi');
   assert.equal(s.customMoves.find(m => m.id === 'cm_2').cat, 'Open guard');
   const src = app.run('JSON.stringify([CURRICULUM, CATEGORIES, WORK_TAGS, SESSION_TYPES, READINESS.domains])');
   assert.doesNotMatch(src, /\bgi\b|no-gi|nogi/i);
@@ -186,4 +187,121 @@ test('competition phases count down to the date', () => {
   assert.equal(ph.days, 16);
   assert.equal(ph.phase.label, 'Simulate');
   assert.deepEqual(app.run('compRecord()'), { win: 1, loss: 1, subs: 1, comps: 1 });
+});
+
+const v4 = {
+  schemaVersion: 4,
+  moves: {
+    e1: { state: 0 }, e2: { state: 1 }, e3: { state: 2 }, st5: { state: 3 },
+    st7: { state: 4, notes: 'Test', link: 'https://example.org/?t=25', retired: true },
+    cm_7: { state: 2 }, retired: { state: 3, notes: 'Unmapped' },
+  },
+  customMoves: [{ id: 'cm_7', cat: 'Escapes', name: 'Test escape' }],
+  sessions: [
+    { id: 'a', date: '2026-09-30', moves: ['cm_7', 'retired'], gi: 'gi', archived: { example: true } },
+    { id: 'b', date: '2026-09-29', gi: 'nogi', spars: 0 },
+    { id: 'c', date: '2026-09-28', notes: 'No evidence', spars: null },
+  ],
+  taps: [
+    { id: 't1', dir: 'out', sub: 'rnc', sessionId: 'a', date: '2026-09-30' },
+    { id: 't2', dir: 'in', sub: 'other', sessionId: 'b', date: '2026-09-29', extra: 1 },
+    { id: 't3', dir: 'in', sub: 'armbar', date: null },
+  ],
+  promotions: [{ date: '2026-01-21', belt: 'white', stripes: 1 }],
+  goals: { perWeek: 2, rampTo: 4, rampDismissedAt: null },
+  settings: { theme: 'dark', unknown: 1 },
+  gameplan: { standing: { moves: ['st5'] } },
+  reviews: { week: { note: 'Test review' } },
+  comps: [{ id: 'comp1', name: 'Example', date: '2025-08-22', matches: [{ result: 'win' }], weighIns: [], done: {} }],
+  extra: { retired: ['abc'] },
+};
+
+test('v4 preserves exact original, every level, unmapped moves, fields and unknown counts', () => {
+  const raw = JSON.stringify(v4, null, 2);
+  const app = loadApp({ matlog_v1: raw }, NOW);
+  const migrated = app.run('state');
+  assert.equal(app.store.matlog_v1_pre_v5, raw);
+  assert.deepEqual(JSON.parse(app.store.matlog_v1), migrated);
+  assert.deepEqual(app.run('STATE_LABELS'), ['Unknown', 'Learning', 'Drilling', 'In rolls', 'Reliable']);
+  for (const [id, m] of Object.entries(v4.moves)) assert.deepEqual(migrated.moves[id], m);
+  for (const k of Object.keys(v4).filter(k => !['sessions', 'moves', 'schemaVersion'].includes(k))) assert.deepEqual(migrated[k], v4[k], k);
+  for (const [i, s] of v4.sessions.entries()) {
+    for (const [key, value] of Object.entries(s)) assert.deepEqual(migrated.sessions[i][key], value);
+  }
+  assert.deepEqual(migrated.sessions.map(s => s.discipline), ['gi', 'nogi', 'unknown']);
+  assert.deepEqual(migrated.sessions.map(s => s.spars), [null, 0, null]);
+  const again = loadApp(app.store, NOW);
+  assert.deepEqual(again.store, app.store);
+  assert.deepEqual(again.run('state'), migrated);
+  app.run('confirmUnknownSessions()');
+  assert.deepEqual(app.run('state.sessions.map(disciplineOf)'), ['gi', 'nogi', 'nogi']);
+  assert.equal(app.store.matlog_v1_before_restore, again.store.matlog_v1);
+});
+
+test('preview is read-only, repeated replacement never merges, and exports round-trip', () => {
+  const app = boot();
+  const initial = { ...app.store };
+  const preview = app.run('prepareBackup(' + JSON.stringify(JSON.stringify(v4)) + ')');
+  assert.deepEqual(app.store, initial);
+  assert.equal(app.run('state.sessions[0].id'), 'ses_2');
+  app.run('restoreBackup(' + JSON.stringify(preview.data) + ')');
+  assert.equal(app.store.matlog_v1_before_restore, initial.matlog_v1);
+  const saved = app.run('JSON.stringify(state)');
+  app.run('restoreBackup(prepareBackup(JSON.stringify(state)).data)');
+  assert.equal(app.run('JSON.stringify(state)'), saved);
+  assert.equal(app.store.matlog_v1_before_restore, initial.matlog_v1);
+  assert.deepEqual(JSON.parse(saved), preview.data);
+  app.run('restoreBackup(prepareBackup(localStorage.getItem(RESTORE_COPY)).data)');
+  assert.equal(app.store.matlog_v1, initial.matlog_v1);
+  assert.equal(app.store.matlog_v1_before_restore_1, saved);
+});
+
+test('invalid, future and duplicate saves remain untouched and cannot be saved over', () => {
+  for (const raw of ['{', '{}', ...[
+    { ...v4, schemaVersion: 99 },
+    { ...v4, sessions: [v4.sessions[0], v4.sessions[0]] },
+    { ...v4, moves: { e1: { state: 5 } } },
+    { ...v4, sessions: [{ id: 'bad', date: '2026-02-30' }] },
+    { ...v4, taps: {} },
+  ].map(d => JSON.stringify(d))]) {
+    const app = loadApp({ matlog_v1: raw }, NOW);
+    assert.ok(app.run('startupError'));
+    assert.equal(app.run('saveState()'), false);
+    assert.equal(app.store.matlog_v1, raw);
+    if (raw !== '{') assert.deepEqual(Object.keys(app.store), ['matlog_v1']);
+    const other = boot();
+    const original = { ...other.store };
+    assert.throws(() => other.run('prepareBackup(' + JSON.stringify(raw) + ')'));
+    assert.deepEqual(other.store, original);
+  }
+});
+
+test('quota failure at either write keeps device and restore state unchanged', () => {
+  for (const failKey of ['matlog_v1', 'matlog_v1_pre_v5']) {
+    const raw = JSON.stringify(v4);
+    const app = loadApp({ matlog_v1: raw }, NOW, failKey);
+    assert.ok(app.run('startupError'));
+    assert.equal(app.store.matlog_v1, raw);
+    assert.equal(app.run('saveState()'), false);
+  }
+  for (const failKey of ['matlog_v1', 'matlog_v1_before_restore']) {
+    const app = boot();
+    const before = app.store.matlog_v1;
+    const write = app.ctx.localStorage.setItem;
+    app.ctx.localStorage.setItem = (k, v) => { if (k === failKey) throw Error('quota'); write(k, v); };
+    assert.throws(() => app.run('restoreBackup(' + JSON.stringify(v4) + ')'));
+    assert.equal(app.store.matlog_v1, before);
+    assert.equal(app.run('JSON.stringify(state)'), before);
+  }
+});
+
+test('older reviews survive and a pre-existing safety copy is never overwritten', () => {
+  const raw = JSON.stringify({ ...v1, schemaVersion: 2, reviews: [{ example: true }] });
+  const app = loadApp({ matlog_v1: raw, matlog_v1_pre_v5: 'original' }, NOW);
+  assert.equal(app.store.matlog_v1_pre_v5, 'original');
+  assert.equal(app.store.matlog_v1_pre_v5_1, raw);
+  assert.deepEqual(app.run('state.reviews[0]'), { example: true });
+  app.store.matlog_v1 = 'changed in a different tab';
+  assert.equal(app.run('saveState()'), false);
+  assert.equal(app.store.matlog_v1, 'changed in a different tab');
 });

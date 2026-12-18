@@ -15,15 +15,15 @@ function sessionCardHTML(s) {
       <div class="date-tile"><div class="d">${d.getDate()}</div><div class="w">${d.toLocaleDateString('en-GB', { weekday: 'short' })}</div></div>
       <div style="min-width:0">
         <div class="top">
-          ${s.type !== 'class' ? `<span class="tag type">${type ? type.label : s.type}</span>` : ''}
-          <span class="meta">${s.minutes} min · ${s.spars || 0} rounds</span>
+          ${s.type !== 'class' ? `<span class="tag type">${escapeHtml(type ? type.label : s.type)}</span>` : ''}
+          <span class="meta">${[s.minutes != null && s.minutes + ' min', s.spars != null && s.spars + ' rounds', disciplineOf(s) === 'unknown' && 'Discipline unconfirmed', disciplineOf(s) === 'gi' && 'Gi'].filter(Boolean).join(' · ')}</span>
           ${s.feel ? `<span class="feel-mini" title="${FEEL[s.feel].label}">${[1, 2, 3, 4].map(i => `<i class="${i <= s.feel ? 'f' : ''}"></i>`).join('')}</span>` : ''}
         </div>
         <div class="covered">${escapeHtml(title)}</div>
         ${note ? `<div class="note">${escapeHtml(note)}</div>` : ''}
         ${sessionEvidenceLine(s)}
         ${(s.workOn || []).length || s.injury ? `<div class="tags">
-          ${(s.workOn || []).map(t => `<span class="tag work">${tagLabel(t)}</span>`).join('')}
+          ${(s.workOn || []).map(t => `<span class="tag work">${escapeHtml(tagLabel(t))}</span>`).join('')}
           ${s.injury ? `<span class="tag inj">${escapeHtml(s.injury)}</span>` : ''}
         </div>` : ''}
       </div>
@@ -193,7 +193,7 @@ function moveSheetHTML() {
   const usedIn = GAMEPLAN_POSITIONS.filter(pos => (state.gameplan[pos.id]?.moves || []).includes(d.id));
   return `
     <h2 class="sheet-title">${escapeHtml(m.name)}</h2>
-    <p class="sheet-sub">${m.cat}${core ? ` · counts towards <b>${core.label}</b>` : ''}</p>
+    <p class="sheet-sub">${escapeHtml(m.cat)}${core ? ` · counts towards <b>${core.label}</b>` : ''}</p>
     <div class="field">
       <div class="lbl">Where is it at?</div>
       <div class="state-picker">
@@ -211,7 +211,7 @@ function moveSheetHTML() {
       <div class="lbl">Video link <span class="opt">optional</span></div>
       <input type="url" data-bind="link" value="${escapeHtml(d.link)}" placeholder="https://…">
     </label>
-    ${d.link ? `<a href="${escapeHtml(d.link)}" target="_blank" rel="noopener" class="btn ghost sm block" style="margin:-6px 0 16px">Open video ↗</a>` : ''}
+    ${/^https?:\/\//i.test(d.link) ? `<a href="${escapeHtml(d.link)}" target="_blank" rel="noopener" class="btn ghost sm block" style="margin:-6px 0 16px">Open video ↗</a>` : ''}
     <div class="small muted" style="margin-bottom:6px">
       ${p ? `Worked in ${p.count} session${p.count === 1 ? '' : 's'}, last on ${formatDate(p.last)}.` : 'Not tagged in any session yet.'}
       ${usedIn.length ? ` In your game plan: ${usedIn.map(x => x.label).join(', ')}.` : ''}
@@ -556,5 +556,6 @@ function settingsSheetHTML() {
       <button type="button" class="btn ghost sm" data-act="backup">Back up</button>
       <button type="button" class="btn ghost sm" data-act="restore">Restore</button>
     </div>
+    ${recoveryOptions()}
   `;
 }

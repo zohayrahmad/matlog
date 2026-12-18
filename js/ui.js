@@ -72,7 +72,7 @@ function renderScreen(screen = ui.screen) {
   if (fn) $('#screen-' + screen).innerHTML = fn();
 }
 
-function save() { saveState(); }
+function save() { return saveState(); }
 
 /* ---------- sheet ---------- */
 function openSheet(html) {
@@ -609,7 +609,7 @@ function moveResultsHTML() {
   if (q.length < 2) return '';
   const res = getAllMoves().filter(m => m.name.toLowerCase().includes(q) && !draft.moves.includes(m.id)).slice(0, 6);
   if (!res.length) return '<div class="small muted" style="padding:8px 2px">No match. Add it as a custom move from Skills.</div>';
-  return res.map(m => `<button type="button" data-act="d-addmove" data-id="${m.id}"><span>${escapeHtml(m.name)}</span><span class="c">${CATEGORY_SHORT[m.cat] || m.cat}</span></button>`).join('');
+  return res.map(m => `<button type="button" data-act="d-addmove" data-id="${m.id}"><span>${escapeHtml(m.name)}</span><span class="c">${escapeHtml(CATEGORY_SHORT[m.cat] || m.cat)}</span></button>`).join('');
 }
 
 function saveSessionFromDraft() {
@@ -631,7 +631,7 @@ function saveSessionFromDraft() {
     Object.assign(state.sessions.find(s => s.id === id), fields);   // keeps legacy fields
   } else {
     id = 'ses_' + Date.now();
-    state.sessions.push({ id, ...fields });
+    state.sessions.push({ id, discipline: 'nogi', ...fields });
   }
   // taps attached to this session are rewritten from the tally
   state.taps = state.taps.filter(t => t.sessionId !== id);
@@ -642,7 +642,7 @@ function saveSessionFromDraft() {
     });
   });
   sortSessions(state);
-  save();
+  if (!save()) return;
   const wasNew = !d.id;
   closeSheet();
 

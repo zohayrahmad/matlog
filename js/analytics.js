@@ -310,7 +310,7 @@ function nextSessionPlan() {
       moveId: drill?.id,
     });
   }
-  const caught = tapSummary(state.taps.filter(t => daysBetween(t.date, todayISO()) <= 60)).caughtBy[0];
+  const caught = tapSummary(state.taps.filter(t => t.date && daysBetween(t.date, todayISO()) <= 60)).caughtBy[0];
   if (caught && caught[1] >= 2) {
     const def = (COMMON_SUBS.find(c => c.id === caught[0]) || {}).defence;
     const mv = def && moveById(def);
@@ -550,7 +550,7 @@ function drillQueue(mode = 'partner') {
     const m = drillForTag(t);
     if (m) add({ id: 'mv-' + m.id, name: m.name, dose: '10 reps each side, then 1 min flow', secs: 180, moves: [m.id], why: `${tagLabel(t)} keeps coming up` });
   });
-  const caught = tapSummary(state.taps.filter(t => daysBetween(t.date, todayISO()) <= 60)).caughtBy[0];
+  const caught = tapSummary(state.taps.filter(t => t.date && daysBetween(t.date, todayISO()) <= 60)).caughtBy[0];
   if (caught) {
     const def = moveById((COMMON_SUBS.find(c => c.id === caught[0]) || {}).defence || '');
     if (def) add({ id: 'mv-' + def.id, name: def.name, dose: 'Partner applies slowly, 5 escapes each', secs: 120, moves: [def.id], why: `${subLabel(caught[0])} caught you ${caught[1]}× lately` });
@@ -715,7 +715,7 @@ function reportData() {
     since: first ? first.date : null,
     perWeek12: r.perWeek12,
     topWork: tagCounts(recent).slice(0, 4),
-    taps: tapSummary(state.taps.filter(t => daysBetween(t.date, todayISO()) <= 120)),
+    taps: tapSummary(state.taps.filter(t => t.date && daysBetween(t.date, todayISO()) <= 120)),
     rolls: rollStats(recentSessions(90)),
     positional: positionalStats(recentSessions(120)),
     gameplan: GAMEPLAN_POSITIONS.map(p => ({ p, moves: (state.gameplan[p.id]?.moves || []).map(id => moveById(id)?.name).filter(Boolean), note: state.gameplan[p.id]?.note || '' })),

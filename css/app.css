@@ -574,3 +574,14 @@ hr.div { border: 0; height: 1px; background: var(--line); margin: 18px 0; }
   .report { border: 0; box-shadow: none; padding: 0; }
   .report section { break-inside: avoid; }
 }
+
+.restore-panel, .recovery { font: 1rem/1.45 system-ui, sans-serif; color: var(--ink-2); }
+.restore-panel h1, .restore-panel h2 { font-family: system-ui, sans-serif; color: var(--ink); margin-top: 6px; }
+.restore-panel table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.restore-panel th, .restore-panel td { padding: 8px 0; text-align: right; border-bottom: 1px solid var(--line); }
+.restore-panel tbody th { font-weight: 400; }
+.restore-panel th:first-child { text-align: left; }
+.restore-panel td:last-child { font-weight: 650; color: var(--ink); }
+.restore-panel .btn:not(.ghost) { background: #2058db; color: white; }
+.restore-panel .btn, .recovery summary, .recovery button { min-height: 44px; margin-top: 8px; }
+.recovery summary { padding: 12px 0; cursor: pointer; }

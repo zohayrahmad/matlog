@@ -26,8 +26,8 @@ const ACTIONS = {
     const snapshot = { sessions: state.sessions.slice(), taps: state.taps.slice() };
     state.sessions = state.sessions.filter(s => s.id !== id);
     state.taps = state.taps.filter(t => t.sessionId !== id);
-    save(); closeSheet(); renderScreen();
-    toast('Session deleted', { label: 'Undo', fn: () => { state.sessions = snapshot.sessions; state.taps = snapshot.taps; save(); renderScreen(); toast('Restored'); } });
+    if (!save()) return; closeSheet(); renderScreen();
+    toast('Session deleted', { label: 'Undo', fn: () => { state.sessions = snapshot.sessions; state.taps = snapshot.taps; if (!save()) return; renderScreen(); toast('Restored'); } });
   },
 
   /* generic draft edits */
@@ -89,7 +89,7 @@ const ACTIONS = {
   'lib-filter': el => { ui.libFilter = el.dataset.v; renderScreen(); },
   'rate-new': () => {
     ui.skillsTab = 'library'; ui.libFilter = 'Submission defence'; ui.libSearch = '';
-    state.seen.newMovesV3 = true; save();
+    state.seen.newMovesV3 = true; if (!save()) return;
     show('skills');
   },
   'move-open': el => {
@@ -101,7 +101,7 @@ const ACTIONS = {
   'm-state': el => { draft.state = Number(el.dataset.v); rerenderSheet(); },
   'save-move': () => {
     state.moves[draft.id] = { ...(state.moves[draft.id] || {}), state: draft.state, notes: draft.notes.trim(), link: draft.link.trim() };
-    save(); closeSheet(); toast('Updated'); renderScreen();
+    if (!save()) return; closeSheet(); toast('Updated'); renderScreen();
   },
   'delete-move': () => {
     if (!confirm('Delete this custom move?')) return;
@@ -109,7 +109,7 @@ const ACTIONS = {
     state.customMoves = state.customMoves.filter(m => m.id !== id);
     delete state.moves[id];
     Object.values(state.gameplan).forEach(p => { p.moves = (p.moves || []).filter(x => x !== id); });
-    save(); closeSheet(); toast('Deleted'); renderScreen();
+    if (!save()) return; closeSheet(); toast('Deleted'); renderScreen();
   },
   'custom-new': () => {
     draft = { kind: 'custom', name: '', cat: ui.libFilter !== 'all' ? ui.libFilter : CATEGORIES[1] };
@@ -120,8 +120,8 @@ const ACTIONS = {
     if (!name) { toast('Name required'); return; }
     const id = 'cm_' + Date.now();
     state.customMoves.push({ id, cat: draft.cat, name });
-    state.moves[id] = { state: 1, notes: '' };
-    save(); closeSheet(); toast('Added'); renderScreen();
+    state.moves[id] = { state: 0, notes: '' };
+    if (!save()) return; closeSheet(); toast('Added'); renderScreen();
   },
 
   /* game plan */
@@ -131,8 +131,8 @@ const ACTIONS = {
     openSheet(gpSheetHTML());
   },
   'save-gp': () => {
-    state.gameplan[draft.pos] = { moves: draft.moves.slice(0, 5), note: draft.note.trim() };
-    save(); closeSheet(); toast('Game plan saved'); renderScreen();
+    state.gameplan[draft.pos] = { ...state.gameplan[draft.pos], moves: draft.moves.slice(0, 5), note: draft.note.trim() };
+    if (!save()) return; closeSheet(); toast('Game plan saved'); renderScreen();
   },
 
   /* focus */
@@ -151,21 +151,21 @@ const ACTIONS = {
     if (!theme) { toast('Add a focus'); return; }
     if (draft.id) Object.assign(state.focus.find(f => f.id === draft.id), { theme, success: draft.success.trim() });
     else state.focus.push({ id: 'f_' + Date.now(), theme, success: draft.success.trim(), attempts: 0, createdAt: Date.now() });
-    save(); closeSheet(); renderScreen();
+    if (!save()) return; closeSheet(); renderScreen();
   },
   'archive-focus': () => {
     const f = state.focus.find(x => x.id === draft.id);
     state.focusArchive.push({ ...f, archivedAt: Date.now(), stats: focusStats(f) });
     state.focus = state.focus.filter(x => x.id !== draft.id);
-    save(); closeSheet(); toast('Focus archived'); renderScreen();
+    if (!save()) return; closeSheet(); toast('Focus archived'); renderScreen();
   },
 
   /* goals */
   'ramp-up': () => {
     state.goals.perWeek = state.goals.rampTo;
-    save(); toast(`Target is now ${state.goals.perWeek}×/week`); renderScreen();
+    if (!save()) return; toast(`Target is now ${state.goals.perWeek}×/week`); renderScreen();
   },
-  'ramp-later': () => { state.goals.rampDismissedAt = Date.now(); save(); renderScreen(); },
+  'ramp-later': () => { state.goals.rampDismissedAt = Date.now(); if (!save()) return; renderScreen(); },
 
   /* review */
   'review-mode': el => { ui.reviewMode = el.dataset.v; ui.reviewAnchor = todayISO(); renderScreen(); },
@@ -206,7 +206,7 @@ const ACTIONS = {
     state.settings.theme = d.theme;
     state.profile.name = (d.name || '').trim();
     state.profile.gym = (d.gym || '').trim();
-    save(); applyTheme(); closeSheet();
+    if (!save()) return; applyTheme(); closeSheet();
     toast(rankChanged ? 'Rank updated' : 'Saved');
     renderScreen();
   },
@@ -238,7 +238,7 @@ const ACTIONS = {
     const done = draft.items.filter(i => draft.done[i.id]);
     if (!done.length) return;
     state.drillLog.push({ id: 'dr_' + Date.now(), date: todayISO(), mode: draft.mode, items: done.map(i => i.name), moves: [...new Set(done.flatMap(i => i.moves))] });
-    save(); closeSheet(); toast(`${done.length} drill${done.length > 1 ? 's' : ''} logged`); renderScreen();
+    if (!save()) return; closeSheet(); toast(`${done.length} drill${done.length > 1 ? 's' : ''} logged`); renderScreen();
   },
 
   /* competitions */
@@ -258,17 +258,17 @@ const ACTIONS = {
     const fields = { name: d.name.trim(), date: d.date, division: d.division.trim(), weightLimit: Number(d.weightLimit) || null, notes: d.notes.trim() };
     if (d.id) Object.assign(state.comps.find(c => c.id === d.id), fields);
     else { const id = 'comp_' + Date.now(); state.comps.push({ id, ...fields, matches: [], weighIns: [], done: {} }); ui.compId = id; }
-    save(); closeSheet(); show('comp');
+    if (!save()) return; closeSheet(); show('comp');
   },
   'comp-delete': () => {
     if (!confirm('Delete this competition and its matches?')) return;
     state.comps = state.comps.filter(c => c.id !== ui.compId);
-    save(); show('comps'); toast('Deleted');
+    if (!save()) return; show('comps'); toast('Deleted');
   },
   'comp-task': el => {
     const c = state.comps.find(x => x.id === ui.compId);
     c.done[el.dataset.k] = !c.done[el.dataset.k];
-    haptic(); save(); renderScreen();
+    haptic(); if (!save()) return; renderScreen();
   },
   'weigh-add': () => {
     const kg = Number($('#weighIn').value);
@@ -276,7 +276,7 @@ const ACTIONS = {
     const c = state.comps.find(x => x.id === ui.compId);
     c.weighIns = c.weighIns.filter(w => w.date !== todayISO());
     c.weighIns.push({ date: todayISO(), kg });
-    save(); renderScreen();
+    if (!save()) return; renderScreen();
   },
   'match-new': () => { draft = { kind: 'match', i: null, result: 'win', method: 'sub', sub: null, score: '', opponent: '', notes: '' }; openSheet(matchSheetHTML()); },
   'match-edit': el => {
@@ -288,13 +288,13 @@ const ACTIONS = {
     const c = state.comps.find(x => x.id === ui.compId);
     const d = draft;
     const m = { result: d.result, method: d.method, sub: d.method === 'sub' ? d.sub : null, score: d.score.trim(), opponent: d.opponent.trim(), notes: d.notes.trim() };
-    if (d.i != null) c.matches[d.i] = m; else c.matches.push(m);
+    if (d.i != null) c.matches[d.i] = { ...c.matches[d.i], ...m }; else c.matches.push(m);
     // a submission in competition is a tap too
-    save(); closeSheet(); toast('Match saved'); renderScreen();
+    if (!save()) return; closeSheet(); toast('Match saved'); renderScreen();
   },
   'match-delete': () => {
     state.comps.find(x => x.id === ui.compId).matches.splice(draft.i, 1);
-    save(); closeSheet(); renderScreen();
+    if (!save()) return; closeSheet(); renderScreen();
   },
   'go-plan': () => { ui.skillsTab = 'plan'; show('skills'); },
 
@@ -308,6 +308,21 @@ const ACTIONS = {
     try { await navigator.clipboard.writeText(text); toast('Copied to clipboard'); } catch (_) { toast('Sharing not available'); }
   },
   restore: () => importData(),
+  'restore-confirm': finishRestore,
+  'raw-download': downloadOriginal,
+  retry: () => location.reload(),
+  'recovery-preview': el => {
+    try { previewRestore(localStorage.getItem(el.dataset.key)); }
+    catch (err) { alert(err instanceof BackupError ? err.message : STORAGE_HELP); }
+  },
+  'confirm-nogi': () => {
+    if (!confirm('Mark every unconfirmed session as no-gi? Known records stay unchanged.')) return;
+    try { confirmUnknownSessions(); }
+    catch (err) { alert(err instanceof BackupError ? err.message : STORAGE_HELP); return; }
+    rerenderSheet();
+    renderScreen();
+    toast('Sessions confirmed');
+  },
 };
 
 function addPartner(name) {
@@ -323,7 +338,7 @@ function addPartner(name) {
 async function exportData() {
   const name = `matlog-backup-${todayISO()}.json`;
   const json = JSON.stringify(state, null, 2);
-  const markDone = () => { state.lastBackupAt = Date.now(); save(); toast('Backed up'); if (draft?.kind === 'settings') rerenderSheet(); };
+  const markDone = () => { state.lastBackupAt = Date.now(); if (!save()) return; toast('Backed up'); if (draft?.kind === 'settings') rerenderSheet(); };
   try {
     const file = new File([json], name, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -343,34 +358,92 @@ async function exportData() {
 
 function importData() {
   const input = document.createElement('input');
-  input.type = 'file'; input.accept = '.json,application/json';
-  input.onchange = e => {
-    const f = e.target.files[0]; if (!f) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      let parsed;
-      try {
-        parsed = JSON.parse(ev.target.result);
-        if (!parsed.moves || !Array.isArray(parsed.sessions)) throw new Error('Invalid backup');
-      } catch (err) {
-        toast('Not a Mat Log backup file');
-        return;
-      }
-      const msg = state.sessions.length
-        ? `Replace current data (${state.sessions.length} sessions) with this backup (${parsed.sessions.length} sessions)?`
-        : `Restore ${parsed.sessions.length} sessions from this backup?`;
-      if (!confirm(msg)) return;
-      try { localStorage.setItem(STORAGE_KEY + '_before_restore', JSON.stringify(state)); } catch (_) {}
-      state = migrate(parsed);
-      save();
-      if ($('#sheetBg').classList.contains('open')) closeSheet();
-      applyTheme();
-      renderScreen();
-      toast(`Restored ${state.sessions.length} sessions`);
-    };
-    reader.readAsText(f);
+  input.type = 'file';
+  input.accept = '.json,application/json';
+  input.onchange = async () => {
+    const file = input.files[0];
+    if (!file) return;
+    try { previewRestore(await file.text()); }
+    catch (err) { alert(err instanceof BackupError ? err.message : 'Could not read this file. Try another backup.'); }
   };
   input.click();
+}
+
+function previewRestore(raw) {
+  const { version, data } = prepareBackup(raw);
+  const known = new Set([...CURRICULUM, ...data.customMoves].map(m => m.id));
+  const ids = new Set([...Object.keys(state.moves), ...Object.keys(data.moves)]);
+  const changed = [...ids].filter(id => moveState(id) !== (data.moves[id]?.state ?? 0)).length;
+  const missing = Object.keys(data.moves).filter(id => !known.has(id)).length;
+  const uncertain = data.sessions.filter(s => disciplineOf(s) === 'unknown').length;
+  const undated = data.taps.filter(t => !t.date).length;
+  const rows = [
+    ['Sessions', d => d.sessions.length],
+    ['Taps', d => d.taps.length],
+    ['Rated moves', d => Object.values(d.moves).filter(m => m.state > 0).length],
+    ['Custom moves', d => d.customMoves.length],
+    ['Competitions', d => d.comps.length],
+    ['Promotions', d => d.promotions.length],
+  ];
+  draft = { kind: 'restore', data };
+  openSheet(`<div class="restore-panel">
+    <div class="eyebrow">Mat Log · Backup v${version}</div>
+    <h2 class="sheet-title">Review backup</h2>
+    <p>This replaces all records and settings on this device. A local copy of your current save will be kept.</p>
+    <table><thead><tr><th>Records</th><th>Device</th><th>Backup</th></tr></thead>
+    <tbody>${rows.map(([name, count]) => `<tr><th>${name}</th><td>${count(state)}</td><td>${count(data)}</td></tr>`).join('')}</tbody></table>
+    <p><b>${changed} rating${changed === 1 ? '' : 's'} would change.</b> All five levels keep their values. Undated ratings stay undated.</p>
+    ${uncertain ? `<p>${uncertain} sessions have unconfirmed discipline. Review them in Settings.</p>` : ''}
+    ${missing ? `<p>${missing} unlisted moves will stay in the backup data.</p>` : ''}
+    ${undated ? `<p>${undated} taps have no known date.</p>` : ''}
+    <div class="sheet-actions">
+      <button class="btn ghost" data-act="sheet-close">Cancel</button>
+      <button class="btn" data-act="restore-confirm">Replace data</button>
+    </div></div>`);
+}
+
+function finishRestore() {
+  if (draft?.kind !== 'restore') return;
+  try { restoreBackup(draft.data); }
+  catch (err) { alert(err instanceof BackupError ? err.message : STORAGE_HELP); return; }
+  clearTimeout(reviewSaveTimer);
+  closeSheet();
+  applyTheme();
+  show('home');
+  toast('Backup restored');
+}
+
+function recoveryOptions() {
+  const unknown = state.sessions.filter(s => disciplineOf(s) === 'unknown').length;
+  let options = '';
+  for (const [key, label] of [[UPGRADE_COPY, 'Before upgrade'], [RESTORE_COPY, 'Before replacement']]) {
+    for (let n = 0; ; n++) {
+      const slot = n ? key + '_' + n : key;
+      if (localStorage.getItem(slot) === null) break;
+      options += `<button class="btn ghost block" data-act="recovery-preview" data-key="${slot}">${label} · Copy ${n + 1}</button>`;
+    }
+  }
+  return `${unknown ? `<p>${unknown} sessions have no confirmed discipline. Only confirm if all were no-gi.</p>
+    <button class="btn ghost block" data-act="confirm-nogi">Confirm ${unknown} as no-gi</button>` : ''}
+    ${options ? `<details class="recovery"><summary>Review local recovery copies</summary>${options}</details>` : ''}`;
+}
+
+function showRecovery() {
+  $('nav.tabs').hidden = true;
+  $('nav.tabs').style.display = 'none';
+  $('.app').innerHTML = `<main class="restore-panel" role="alert">
+    <h1>Save protected</h1><p>${escapeHtml(startupError)}</p>
+    <p>Your original data has not been replaced. Keep a copy before changing browser settings. Do not clear site data.</p>
+    ${storedRaw !== null ? '<button class="btn block" data-act="raw-download">Download original</button>' : ''}
+    <button class="btn ghost block" data-act="retry">Retry</button></main>`;
+}
+
+function downloadOriginal() {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([storedRaw], { type: 'application/json' }));
+  a.download = 'matlog-original-' + todayISO() + '.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
 /* ---------- event wiring ---------- */
@@ -435,14 +508,14 @@ window.addEventListener('scroll', () => $('#tip').classList.remove('show'), { pa
 /* ---------- startup ---------- */
 applyTheme();
 if (window.matchMedia) {
-  window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => renderScreen());
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (!startupError) renderScreen(); });
 }
-saveState();   // persist any migration straight away
-show('home');
+if (startupError) showRecovery();
+else show('home');
 
 // Re-render when the app comes back to the foreground (dates, streaks move on).
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && !$('#sheetBg').classList.contains('open')) renderScreen();
+  if (!startupError && document.visibilityState === 'visible' && !$('#sheetBg').classList.contains('open')) renderScreen();
 });
 
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
