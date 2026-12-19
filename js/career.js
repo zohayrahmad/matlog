@@ -7,7 +7,8 @@ function periodStats(from,to,today=todayISO()){
   const ids=new Set(logs.map(s=>s.id));
   const taps=tapSummary(tapsBetween(from,end).filter(t=>ids.has(t.sessionId)));
   const strengths=tagCounts(logs,s=>s.worked||[]);
-  const struggles=tagCounts(logs,confirmedTags);
+  const eligible=logs.filter(s=>!s.legacy||s.confirmedStruggles);
+  const struggles=tagCounts(eligible,confirmedTags);
   const branches=tagCounts(logs,s=>(s.liveMoves||[]).map(id=>moveById(id)).filter(Boolean)
     .map(m=>webGroup(positionFor(m))).filter(Boolean));
   const changes=realChanges(from,addDays(end,-1));
@@ -22,7 +23,7 @@ function periodStats(from,to,today=todayISO()){
       if(logs.filter(s=>weekStart(s.date)===week).length>=goal)hit++;
     }
   }
-  return {from,to:end,logs,volume,live,taps,changes,goal,hit,weeks,branches,strengths,struggles,
+  return {from,to:end,logs,eligible:eligible.length,volume,live,taps,changes,goal,hit,weeks,branches,strengths,struggles,
     excluded:sessions.length-logs.length,complete:logs.filter(s=>['complete','none'].includes(s.tapCoverage)).length};
 }
 function careerStats(today=todayISO()){
@@ -41,7 +42,7 @@ function careerStats(today=todayISO()){
     const link=evidenceLink(m.id),c=byCheck(link.key);
     if(!c||link.pending)continue;
     const record=date=>award('check/'+c.key,link.date>date?link.date:date,20,c.label,{move:m.id,area:c.area});
-    for(const s of positives.get(m.id)||[])record(s.date);
+    for(const s of positives.get(m.id)||[])if(s.spars!==0)record(s.date);
     const history=ratingHistory(m.id);
     history.forEach((e,i)=>{
       if(e.kind==='progress'&&e.from>0&&e.from<3&&e.to>=3&&history[i+1]?.kind!=='correction')record(e.date);
@@ -67,6 +68,22 @@ function careerStats(today=todayISO()){
     const s=all.filter(a=>a.log)[n-1];
     if(s)timeline.push({date:s.date,label:n===1?'First session':n+' sessions',log:s.log});
   }
+  const reached=new Set();
+  let minutes=0,rounds=0,active=0,last;
+  for(const s of logs.slice().sort((a,b)=>a.date.localeCompare(b.date))){
+    minutes+=s.minutes||0;
+    rounds+=s.spars||0;
+    const week=weekStart(s.date);
+    if(last!==week)active=last&&daysBetween(last,week)===7?active+1:1;
+    last=week;
+    const values={hours:minutes/60,rounds,streak:active};
+    for(const m of MILESTONES){
+      if(!reached.has(m.id)&&values[m.kind]>=m.n){
+        reached.add(m.id);
+        timeline.push({date:s.date,label:m.label,log:s.id});
+      }
+    }
+  }
   for(const p of state.promotions)timeline.push({date:p.date,label:beltInfo(p.belt).name+' belt · '+(p.stripes||0)+' stripes',rank:true});
   return {xp,level:1+Math.floor(xp/100),awards:all,badges,best,days:dates.size,longest:maxBy(s=>s.minutes),
     mostLive:maxBy(liveSeconds),timeline:timeline.sort((a,b)=>b.date.localeCompare(a.date))};
@@ -81,15 +98,22 @@ function changeRows(changes){
   return changes.map(({m,e})=>homeRow('cue-move',m.name,ratingDate(e.date)+' · '+STATE_LABELS[e.from]+' → '+STATE_LABELS[e.to],`data-id="${escapeHtml(m.id)}" data-pane="history"`)).join('');
 }
 function developmentReview(r){
-  const preferred=routeBook().edges.filter(e=>e.star);
+  const b=routeBook(),preferred=b.edges.filter(e=>e.star);
+  const pins=(b.pins||[]).filter(id=>!preferred.some(e=>e.id===id)).map(moveById).filter(Boolean);
+  const favourite=b.favourite||'';
+  const saved=preferred.length+pins.length+Number(!!favourite);
   const highlights=[['Worked well',r.strengths],['Work on',r.struggles],['Worked live by position',r.branches]];
   return `<div class="development-review">
     ${liveBlock(r)}
-    <details class="ledger"><summary>Stage progress · ${r.changes.length} changes</summary>
+    ${r.logs.some(s=>s.spars>0&&s.sparMins>0&&!Object.hasOwn(s,'roundTiming')&&liveSeconds(s)!=null)?
+      '<p class="caption">Includes historical lengths, which may have been defaults. Tap the total to review or correct them.</p>':''}
+    <details class="ledger"><summary>Stage progress · ${r.changes.length} ${r.changes.length===1?'change':'changes'}</summary>
       ${changeRows(r.changes)||'<p>No dated improvements in this period.</p>'}</details>
     ${highlights.map(([name,items],i)=>items.length?`<details class="ledger"><summary>${name} · ${escapeHtml(tagLabel(items[0][0]))}</summary>
-      ${items.map(([k,n])=>homeRow('period-logs',tagLabel(k),n+' of '+r.logs.length+' sessions',`data-from="${r.from}" data-to="${r.to}" data-match="${i}" data-tag="${escapeHtml(k)}"`)).join('')}</details>`:'').join('')}
-    ${preferred.length?`<details class="ledger"><summary>Current favourites · ${preferred.length}</summary>
+      ${items.map(([k,n])=>homeRow('period-logs',tagLabel(k),n+' of '+(i===1?r.eligible+' eligible':r.logs.length)+' sessions',`data-from="${r.from}" data-to="${r.to}" data-match="${i}" data-tag="${escapeHtml(k)}"`)).join('')}</details>`:'').join('')}
+    ${saved?`<details class="ledger"><summary>Current favourites · ${saved}</summary>
+      ${favourite?homeRow('map-root',webPositions()[favourite],'Position',`data-pos="${favourite}"`):''}
+      ${pins.map(m=>webMoveRow(m,webSources(m)[0]||'loose')).join('')}
       ${preferred.map(e=>homeRow('web-move',routeName(e),webPositions()[e.from]+' → '+webPositions()[e.to],`data-id="${escapeHtml(e.id)}" data-pos="${e.from}"`)).join('')}</details>`:''}
   </div>`;
 }
@@ -102,6 +126,8 @@ function reportRange(period){
 function reportHTML(period){
   const {from,to}=reportRange(period),r=periodStats(from,to);
   const v=r.volume,year=period.length===4;
+  const core=development();
+  const trend=['30','90'].includes(period)?developmentTrend(core,Number(period)):null;
   const counts=(items)=>items.map(([k,n])=>`<div class="bench-top">${escapeHtml(subLabel(k))}<b>${n}</b></div>`).join('')||'<small>None recorded</small>';
   return `<div class="analysis-view">
     <div class="kicker">${year?'Mat Log Wrapped · '+period:'Training analytics'}</div>
@@ -114,6 +140,9 @@ function reportHTML(period){
     ${year?yearPlot(period,r):''}
     ${developmentReview(r)}
     <p class="caption">${r.weeks?`Target met in ${r.hit} of ${r.weeks} complete weeks with a known target of ${r.goal}.`:'No full weeks with a recorded target.'}</p>
+    ${homeRow('report-development','Blue belt development',trend?
+      (trend.delta>0?'+':'')+trend.delta+' points · '+trend.count+' comparable checks over '+period+' days':
+      'Current · '+core.assessed+' of 24 checks assessed')}
     <h3>Remembered submissions</h3>
     <p class="caption">Complete tap records in ${r.complete}/${v.count} logs. Other counts may be partial.</p>
     <div class="grid-2"><div><b>Caught me · ${r.taps.inCount}</b>${counts(r.taps.caughtBy)}</div>
@@ -123,14 +152,19 @@ function reportHTML(period){
     <div class="sheet-actions"><button class="btn block" data-act="sheet-close">Done</button></div></div>`;
 }
 function reportYears(){
-  const years=[todayISO(),...state.sessions.map(s=>s.date),...getAllMoves().flatMap(m=>ratingHistory(m.id).map(h=>h.date))];
+  const years=[todayISO(),...state.sessions.map(s=>s.date),...state.comps.filter(c=>validDate(c.date)&&c.date<=todayISO()&&c.matches.length).map(c=>c.date),...getAllMoves().flatMap(m=>ratingHistory(m.id).map(h=>h.date))];
   return [...new Set(years.map(d=>d.slice(0,4)))].sort().reverse();
 }
 function yearPlot(year,r){
   const months=Array.from({length:12},(_,i)=>addMonths(year+'-01-01',i));
   const counts=months.map(d=>r.logs.filter(s=>s.date.slice(0,7)===d.slice(0,7)).length);
+  const peak=Math.max(...counts),best=months.filter((_,i)=>counts[i]===peak);
+  const days=new Set(r.logs.map(s=>s.date)).size;
+  const events=state.comps.filter(c=>c.date>=r.from&&c.date<r.to&&c.matches.length);
   return `<div class="year-plot">${months.map((m,i)=>`<button data-act="period-logs" data-from="${m}" data-to="${addMonths(m,1)}" aria-label="${formatMonthYear(m)} · ${counts[i]} sessions">
-    ${counts[i]}<i style="height:${counts[i]*76/Math.max(1,...counts)}px"></i>${'JFMAMJJASOND'[i]}</button>`).join('')}</div>`;
+    ${counts[i]}<i style="height:${counts[i]*76/Math.max(1,...counts)}px"></i>${'JFMAMJJASOND'[i]}</button>`).join('')}</div>
+    ${days?`<p class="caption">${days} training days across ${counts.filter(Boolean).length} active months. ${best.length===1?formatMonthYear(best[0])+' was busiest with '+peak+(peak===1?' session.':' sessions.'):''}</p>`:''}
+    ${events.map(c=>homeRow('coach-comp',c.name,c.matches.length+(c.matches.length===1?' match · ':' matches · ')+ratingDate(c.date),`data-id="${escapeHtml(c.id)}"`)).join('')}`;
 }
 function careerRow(a,points=false){
   const act=a.move?'cue-move':a.log?'log-edit':a.comp?'coach-comp':'rank-history';
@@ -162,6 +196,7 @@ function openAnalytics(period){
   $('#wrapYear').onchange=e=>{if(e.target.value)openAnalytics(e.target.value);};
 }
 function careerActions(){return {
+  'report-development':()=>{closeSheet();ui.trainingReview=false;show('review');window.scrollTo(0,0);},
   analytics:el=>openAnalytics(el.dataset.period||'30'),
   'period-logs':el=>{
     const {from,to,match,tag}=el.dataset;

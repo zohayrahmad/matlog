@@ -13,17 +13,20 @@ function routeBook(data=state) {
 }
 function compatibleEdge(edge,data=state) {
   const positions=webPositions(data);
-  if (!edge || !Object.hasOwn(positions,edge.from) || !Object.hasOwn(positions,edge.to) || edge.from==='finish') return false;
+  if (!isRecord(edge) || typeof edge.from!=='string' || typeof edge.to!=='string' || !Object.hasOwn(positions,edge.from) || !Object.hasOwn(positions,edge.to) || edge.from==='finish') return false;
   const m=TECH.get(edge.id);
   if (m) return m.from.includes(edge.from) && m.to.includes(edge.to);
   return data.customMoves?.some(c=>c.id===edge.id && c.placement?.from===edge.from && c.placement?.to===edge.to) || false;
 }
 function sameEdge(a,b) { return a.from===b.from && a.id===b.id && a.to===b.to; }
 function validateRoutes(d) {
-  if(d.routeBook)validateWeb(d,d.routeBook);
+  if(d.routeBook){
+    check(isRecord(d.routeBook)&&Array.isArray(d.routeBook.edges),'map connections');
+    validateWeb(d,d.routeBook);
+  }
   const positions=webPositions(d);
   for (const m of d.customMoves || []) if (m.placement!=null) {
-    check(isRecord(m.placement) && m.placement.from!=='finish' && Object.hasOwn(positions,m.placement.from) &&
+    check(isRecord(m.placement) && typeof m.placement.from==='string' && typeof m.placement.to==='string' && m.placement.from!=='finish' && Object.hasOwn(positions,m.placement.from) &&
       Object.hasOwn(positions,m.placement.to),'custom position');
   }
   if (!d.routeBook) return;

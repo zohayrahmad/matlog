@@ -262,7 +262,7 @@ function changeRoundCount(value) {
     d.liveMoves = [];
   }
   if (!value) d.roundsPartial = false;
-  if(value===0 && d.roundTiming){d.roundTiming=null;d.customLength=false;d.timingChanged=true;}
+  if(value===0 && d.roundTiming){d.roundTiming=null;d.lengthLegacy=false;d.customLength=false;d.timingChanged=true;}
   d.spars = value;
 }
 

@@ -13,12 +13,12 @@ function validateWeb(d,b){
   for(const key of ['positions','chains','pins','attached','hidden']) if(key in b) check(Array.isArray(b[key]),'web '+key);
   const seen=new Set();
   for(const p of b.positions||[]){
-    check(isRecord(p)&&/^pos_[\w-]+$/.test(p.id)&&!seen.has(p.id)&&typeof p.name==='string'&&p.name.trim()&&Object.hasOwn(GROUPS,p.group),'custom position');
+    check(isRecord(p)&&typeof p.id==='string'&&typeof p.group==='string'&&/^pos_[\w-]+$/.test(p.id)&&!seen.has(p.id)&&typeof p.name==='string'&&p.name.trim()&&Object.hasOwn(GROUPS,p.group),'custom position');
     seen.add(p.id);
   }
   const positions=webPositions(d);
   for(const id of b.pins||[])check(ids.has(id),'web favourite');
-  for(const a of b.attached||[])check(a&&ids.has(a.id)&&Object.hasOwn(positions,a.pos)&&a.pos!=='finish','attachment');
+  for(const a of b.attached||[])check(a&&typeof a.pos==='string'&&ids.has(a.id)&&Object.hasOwn(positions,a.pos)&&a.pos!=='finish','attachment');
   for(const e of b.hidden||[])check(compatibleEdge(e,d),'hidden landing');
   for(const pair of b.chains||[])check(pair && compatibleEdge(pair.first,d) && compatibleEdge(pair.next,d)
     && pair.first.to===pair.next.from && [pair.first,pair.next].every(e=>b.edges.some(x=>sameEdge(x,e))),'follow-up');
@@ -81,15 +81,24 @@ function webGrowth(moves,today=todayISO()){
 function webOptions(pos,id){
   const b=routeBook();
   const options=edgesFrom(pos).filter(e=>(!id||id===e.id)&&!b.hidden?.some(x=>sameEdge(x,e)));
-  const score=e=>b.edges.some(x=>sameEdge(x,e))?100:STARTERS.some(x=>sameEdge(x,e))?10:0;
+  const score=e=>b.chains?.some(c=>sameEdge(c.first,e))?200:b.edges.some(x=>sameEdge(x,e))?100:STARTERS.some(x=>sameEdge(x,e))?10:0;
   return options.sort((a,b)=>score(b)-score(a));
 }
-function webIncoming(pos){
+function webIncoming(pos,nextId){
   const b=routeBook();
   const sources=Object.keys(webPositions()).flatMap(p=>edgesFrom(p)).filter(e=>e.to===pos && e.from!==pos &&
     !b.hidden?.some(x=>sameEdge(x,e)));
-  const score=e=>(b.edges.some(x=>sameEdge(x,e))?100:0)+(STARTERS.some(x=>sameEdge(x,e))?10:0)+moveState(e.id);
+  const score=e=>(b.chains?.some(c=>sameEdge(c.first,e)&&c.next.id===nextId)?200:0)+(b.edges.some(x=>sameEdge(x,e))?100:0)+(STARTERS.some(x=>sameEdge(x,e))?10:0)+moveState(e.id);
   return sources.sort((a,b)=>score(b)-score(a)).filter((e,i,a)=>a.findIndex(x=>x.id===e.id)===i);
+}
+function webEntries(pos,id){
+  return webIncoming(pos,id).filter(e=>e.id!==id&&visibleInWeb(moveById(e.id)));
+}
+function webNext(edge){
+  const linked=o=>routeBook().chains?.some(c=>sameEdge(c.first,edge)&&sameEdge(c.next,o));
+  const options=webOptions(edge.to).filter(o=>o.id!==edge.id&&visibleInWeb(moveById(o.id)))
+    .sort((a,b)=>Number(!!linked(b))-Number(!!linked(a)));
+  return options.filter((o,i)=>options.findIndex(n=>n.id===o.id)===i);
 }
 function webPaths(){
   const b=routeBook();

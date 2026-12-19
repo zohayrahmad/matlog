@@ -149,6 +149,7 @@ function renderComp() {
       ${c.reminder?`<div class="kicker">Reminder</div><h3>${escapeHtml(c.reminder)}</h3>`:''}
       ${validRulesLink(c.rulesLink)?`<a href="${escapeHtml(c.rulesLink)}" target="_blank" rel="noopener noreferrer">Competition rules →</a>`:''}
       ${path?homeRow('web-move','★ Pinned path',pathTitle(path),`data-id="${escapeHtml(path[0].id)}" data-pos="${path[0].from}"`):
+      !webPaths().length?homeRow('web-home','Build a path in Move web',c.webPath?'The previous connection was removed.':'Save a landing to pin it here.') :
       homeRow('comp-edit',c.webPath?'Choose a replacement path':'Pin a path from your web',c.webPath?'The previous connection was removed.':'Optional event plan',`data-id="${escapeHtml(c.id)}"`)}
     </section>
     ${upcoming ? `<details class="prep"  ${ui.prepOpen === c.id ? 'open' : ''}><summary>Optional prep checklist · ${COMP_PHASES[idx].label}</summary>

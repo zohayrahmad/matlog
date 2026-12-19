@@ -1,7 +1,10 @@
 // Keyboard-operable HTML nodes over an SVG link layer. Layout is bounded
 // to the current neighbourhood, even when saved paths form cycles.
 function webNavigate(target={},back=false){
-  if(draft)closeSheet();
+  if(draft){
+    if(!canLeaveMove())return;
+    closeSheet(true);
+  }
   const prev=ui.web||{};
   if(target.pos && target.pos!=='loose')target.group=webGroup(target.pos);
   if(target.id && !visibleInWeb(moveById(target.id)))ui.webFilter='explore';
@@ -21,13 +24,21 @@ function webMoveLabel(m){
 }
 function webGraph(w,moves,growth){
   const b=routeBook(), names=webPositions();
-  const width=Math.max(342,Math.min(innerWidth-28,580)),mid=width/2;
+  // Match the padded viewport at phone sizes so text stays at native scale.
+  const width=Math.max(342,Math.min(Math.round(innerWidth-2*Math.min(24,innerWidth*.05)+10),580)),mid=width/2;
   const side=mid-24,left=mid/2,right=width-left;
   const pos=w.pos,selected=moveById(w.id);
   const saved=e=>b.edges.some(x=>sameEdge(e,x));
-  const dots=(group)=>{
-    const all=webInventory(group).filter(m=>moveState(m.id)).sort((a,b)=>moveState(b.id)-moveState(a.id));
-    return `<span class="web-dots" aria-hidden="true">${all.slice(0,12).map(m=>`<i class="lv${moveState(m.id)}"></i>`).join('')}</span>`;
+  const filter=ui.webFilter||'mine';
+  const total=(s,n)=>filter==='live'?s.live+' live':filter==='explore'?n+' in library':s.rated+' rated';
+  const detail=(s,n)=>filter==='live'?s.live+' live · '+s.reliable+' reliable':
+    filter==='explore'?n+' moves · '+s.rated+' rated':s.rated+' rated · '+s.live+' live';
+  const distribution=ms=>{
+    const levels=ms.filter(m=>visibleInWeb(m)).map(m=>moveState(m.id));
+    return `<span class="web-mix" aria-hidden="true">${[4,3,2,1,0].map(k=>{
+      const n=levels.filter(l=>l===k).length;
+      return n?`<i class="lv${k}" style="flex:${n}"></i>`:'';
+    }).join('')}</span>`;
   };
   const nodes=[],lines=[];
   let height=0;
@@ -49,17 +60,17 @@ function webGraph(w,moves,growth){
   if(!w.group&&!pos){
     const stats=webStats(moves);
     const ring=Object.keys(GROUPS);
-    const loc=[[left+14,57],[right-14,57],[width-61,204],[right-14,351],[left+14,351],[61,204]];
+    const loc=[[left+14,57],[right-14,57],[width-58,204],[right-14,351],[left+14,351],[58,204]];
     ring.forEach((g,i)=>{
-      const [x,y]=loc[i],s=webStats(webInventory(g));
+      const [x,y]=loc[i],ms=webInventory(g),s=webStats(ms),lit=filter==='live'?s.live:s.rated;
       const isSide=i===2||i===5;
       const label={Standing:'Standing',Guard:'Guard',Passing:'Passing',Escapes:'Escapes',Finishes:'Legs',Control:'Control'}[g];
       const end=isSide?x:x+(x<mid?22:-22);
       const cy=isSide?204:y<204?128:280;
-      lines.push(`<path class="stem ${s.rated?'lit':''}" d="M${mid} 204 C${mid} ${cy} ${end} ${cy} ${x} ${y}"/>`);
-      node(x,y,isSide?Math.min(116,mid-68):Math.min(172,side-10),84,'branch '+(!s.rated?'quiet':''),`data-act="web-group" data-group="${g}"`,label,`${s.rated} rated · ${s.live} live`,dots(g));
+      lines.push(`<path class="stem ${lit?'lit':''}" d="M${mid} 204 C${mid} ${cy} ${end} ${cy} ${x} ${y}"/>`);
+      node(x,y,isSide?Math.min(104,mid-69):Math.min(172,side-10),84,'branch '+(!lit?'quiet':''),`data-act="web-group" data-group="${g}"`,label,detail(s,ms.length),distribution(ms));
     });
-    node(mid,204,108,108,'origin','data-act="web-build"','My Game',stats.rated+' rated','<span>＋</span>');
+    node(mid,204,96,96,'origin','data-act="web-build"','My Game',total(stats,moves.length),'<span>＋</span>');
     height=410;
   }else if(!selected){
     const items=pos?moves.filter(m=>visibleInWeb(m)):webBranch(w.group).filter(p=>p!=='finish');
@@ -69,8 +80,8 @@ function webGraph(w,moves,growth){
       const v=items[i],y=132+Math.floor(i/2)*80,x=i%2?right:left;
       if(pos)moveNode(v,pos,x,y);
       else{
-        const s=webStats(webInventory(null,v));
-        node(x,y,side,70,'position '+(!s.rated?'quiet':''),`data-act="map-root" data-pos="${v}"`,names[v],s.rated+' rated · '+s.live+' live');
+        const ms=webInventory(null,v),s=webStats(ms);
+        node(x,y,side,70,'position '+(!(filter==='live'?s.live:s.rated)?'quiet':''),`data-act="map-root" data-pos="${v}"`,names[v],detail(s,ms.length));
       }
       const k=x<mid?-1:1;
       lines.push(`<path d="M${mid} 75 V${y-14} Q${mid} ${y} ${mid+12*k} ${y}" />`);
@@ -82,7 +93,7 @@ function webGraph(w,moves,growth){
     if(count<items.length||items.length>8)node(mid,height+34,165,44,'position','data-act="web-expand"',ui.webExpanded?'Collapse':'Show all '+items.length);
   }else{
     const landing=webOptions(pos,w.id);
-    const prev=webIncoming(pos).filter(e=>e.id!==w.id&&(saved(e)||visibleInWeb(moveById(e.id))));
+    const prev=webEntries(pos,w.id);
     const siblings=moves.filter(m=>m.id!==w.id&&visibleInWeb(m));
     let y=38;
     const entries=prev.slice(0,2).map((e,i)=>[e,moveNode(moveById(e.id),e.from,i?right:prev.length===1?mid:left,y,'incoming')]);
@@ -93,15 +104,13 @@ function webGraph(w,moves,growth){
     const active=node(mid,y,Math.min(width-56,245),78,'hub selected',`data-act="move-open" data-id="${escapeHtml(w.id)}"`,selected.name,webMoveLabel(selected)+' · Rate');
     wire(hub,active);
     const count=Math.min(landing.length,2);
-    
+
     for(let i=0;i<count;i++){
       const e=landing[i],x=count===1?mid:i%2?right:left,dy=y+90+Math.floor(i/2)*264;
       const dest=node(x,dy,count===1?230:side,60,'position destination-hub',`data-act="map-root" data-pos="${e.to}"`,names[e.to],e.to==='finish'?'Finish':saved(e)?'Saved landing':'Possible landing');
       wire(active,dest,saved(e)?'confirmed':'possible');
-      const follows=webOptions(e.to).filter(o=>o.id!==w.id);
       const linked=o=>b.chains?.some(c=>sameEdge(c.first,e)&&sameEdge(c.next,o));
-      const next=follows.filter(o=>linked(o)||saved(o)||visibleInWeb(moveById(o.id))).sort((a,b)=>Number(!!linked(b))-Number(!!linked(a)));
-      const distinct=next.filter((o,i)=>next.findIndex(n=>n.id===o.id)===i).slice(0,2);
+      const distinct=webNext(e).slice(0,2);
       if(!distinct.length&&e.to!=='finish'){
         const add=node(x,dy+94,side,60,'add',`data-act="web-follow" data-to="${e.to}"`,'＋ Follow-up','See options');
         wire(dest,add,'possible');
@@ -130,11 +139,10 @@ function webGraph(w,moves,growth){
     </div></div>`;
 }
 function webList(w,moves){
-  const bSaved=o=>routeBook().edges.some(e=>sameEdge(e,o));
   const names=webPositions();
   if(w.id){
     return webMoveRow(moveById(w.id),w.pos)+webOptions(w.pos,w.id).map(e=>`<details open><summary>${escapeHtml(names[e.to])} · ${routeBook().edges.some(x=>sameEdge(x,e))?'Saved':'Possible'}</summary>
-      ${webOptions(e.to).filter(o=>visibleInWeb(moveById(o.id))||bSaved(o)).map(o=>webMoveRow(moveById(o.id),o.from)).join('')||'No visible follow-up'}</details>`).join('');
+      ${webNext(e).map(o=>webMoveRow(moveById(o.id),o.from)).join('')||'No visible follow-up'}</details>`).join('');
   }
   if(w.pos)return moves.filter(m=>visibleInWeb(m)).map(m=>webMoveRow(m,w.pos)).join('')||'<p>Try Explore or add a technique.</p>';
   return (w.group?[w.group]:Object.keys(GROUPS)).map(g=>`<details ${w.group?'open':''}><summary>${g} · ${webSummary(webInventory(g))}</summary>
@@ -150,6 +158,7 @@ function routeMapHTML(){
   const names=webPositions(),m=moveById(w.id),p=w.pos;
   const moves=webInventory(w.group,p),growth=webGrowth(moves),gap=p&&names[p]?routeGap(p):null;
   const filter=ui.webFilter||'mine';
+  const count=p?moves.filter(m=>visibleInWeb(m)).length:w.group?webBranch(w.group).filter(pos=>pos!=='finish').length:0;
   return `<div class="web-layout"><section>
     <div class="web-mode">${[['mine','My moves'],['live','Live'],['explore','Explore']].map(([v,label])=>`<button data-act="web-filter" data-v="${v}" aria-pressed="${filter===v}">${label}</button>`).join('')}
       <button data-act="web-find" aria-label="Search web">${ICON.search||'Find'}</button>
@@ -157,7 +166,7 @@ function routeMapHTML(){
     <div class="web-board">
     <div class="web-head">
       ${w.group||p?`<button data-act="web-back" aria-label="Previous view">${ICON.back}</button><button data-act="web-home">My Game</button><span>›</span>`:''}
-      <strong>${escapeHtml(names[p]||w.group||(p?'Unplaced':'Arsenal'))}</strong>
+      ${p&&w.group&&!ui.listMap?`<button data-act="web-group" data-group="${w.group}">${w.group}</button>`:`<strong>${escapeHtml(names[p]||w.group||(p?'Unplaced':'Arsenal'))}</strong>`}
       <button data-act="web-build" aria-label="Build web">＋</button>
     </div>
     ${ui.listMap?`<div class="web-list">${webList(w,moves)}</div>`:webGraph(w,moves,growth)}
@@ -168,11 +177,13 @@ function routeMapHTML(){
     </div>`}
     </div></section>
     <aside class="web-info">
+      ${!ui.listMap&&!m&&count>8?`<button class="text-action" data-act="web-expand">${ui.webExpanded?'Show first 8':'Show all '+count} ${p?'moves':'positions'}</button>`:''}
       ${m?`<div class="web-pair"><button class="btn accent" data-act="move-open" data-id="${escapeHtml(m.id)}">Rate · ${STATE_LABELS[moveState(m.id)]}</button>
         <button class="btn" data-act="web-build">＋ Connect</button></div>
         <h2>${escapeHtml(m.name)}</h2><p>Solid arrows show saved links. Dashed arrows show possibilities. A landing depends on the exchange.</p>
         ${webCrossLinks(w)}`:''}
       <div class="web-stats"><strong>${webSummary(moves)}</strong><small>Live includes reliable · Unique techniques</small></div>
+      ${!p&&!w.group&&!ui.listMap?`<div class="web-key">${[4,3,2,1,0].map(n=>`<span class="lv${n}">${STATE_LABELS[n]}</span>`).join('')}</div>`:''}
       ${growth.length?homeRow('web-growth','↑ '+new Set(growth.map(x=>x.m.id)).size+' improved','Last 30 days · Review changes'):''}
       ${!m&&!p&&!w.group?`<p>${!webStats(moves).rated?'Choose a branch to explore it or rate your first technique in Library.':'Tap a branch to see positions. Lines group your techniques. Arrows show transitions.'}</p>`:''}
       ${ui.mapUndo?'<button class="text-action" data-act="edge-undo">↶ Undo web edit</button>':''}
@@ -188,7 +199,7 @@ function routeMapHTML(){
 
 function webCrossLinks(w){
   const names=webPositions(),b=routeBook();
-  const incoming=webIncoming(w.pos);
+  const incoming=webEntries(w.pos,w.id);
   const sections=webOptions(w.pos,w.id).map(e=>{
     const shared=webIncoming(e.to).filter(o=>o.id!==w.id && visibleInWeb(moveById(o.id)));
     const links=(b.chains||[]).map((c,i)=>sameEdge(c.first,e)?homeRow('web-unlink','Remove follow-up · '+routeName(c.next),'Keep both individual landings',`data-i="${i}"`):'').join('');
@@ -344,7 +355,7 @@ function mountWeb(view){
     x=cx+(x-cx)*factor;y=cy+(y-cy)*factor;scale*=factor;paint();
   }
   view.zoomView=mode=>{
-    const base=Math.min(1.2,view.clientWidth/world.offsetWidth);
+    const base=Math.min(1,view.clientWidth/world.offsetWidth);
     if(mode==='up'||mode==='down'){y+=(mode==='up'?1:-1)*view.clientHeight*.67;paint();}
     else if(mode==='in'||mode==='out')zoom(scale*(mode==='in'?1.22:1/1.22));
     else {scale=mode==='fit'?Math.min(base,view.clientHeight/world.offsetHeight):base;x=0;y=0;paint();}

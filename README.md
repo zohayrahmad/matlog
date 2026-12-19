@@ -1,6 +1,6 @@
 # Mat Log
 
-A personal BJJ training log. It's a static web app with no build step, served by GitHub Pages and installable on your phone.
+A personal no-gi BJJ training log, including wrestling and stand-up. It's a static web app with no build step, served by GitHub Pages and installable on your phone.
 
 **Live app:** https://zohayrahmad.github.io/matlog/
 
@@ -14,17 +14,18 @@ After that, updates merged into `main` arrive automatically the next time you op
 ## What's in it
 - **Home.** Use Customise Home to pin, reorder and hide sections. Targets and training days are optional. Training today shows a cue without creating a log. Update moves opens the independent technique editor.
 - **Mat Coach.** Open a finding to see its sources and pin, dismiss or resolve it. Repeated struggles require three of the last six confirmed no-gi sessions within 60 days. Named submissions against you must appear in two distinct sessions among the last six. Coach choices, schedules and layout live in `settings.home`. Findings are rebuilt locally.
-- **Journey.** Select a day, browse months, or search across sessions, techniques and taps. Tap a result to edit it. Weeks start on Monday in local time.
+- **Live time.** After choosing rounds, tap a length or enter minutes and seconds. Add another length increases the count. Split one shortens a round without changing the count. Tap the live total in Performance to check coverage or edit the source sessions.
+- **Journey.** Select a day, browse months, or search across sessions, techniques and taps. Tap a result to edit it. Weeks start on Monday in local time. Career timeline shows personal records, milestones and optional levels. Wrapped opens the annual recap.
 - **Quick log.** Select a format and log only what you remember. Leave counts blank when unknown. None means no rolls. Partial counts are lower bounds. A suggested time or round count is saved only when tapped. After three known values, the app suggests median minutes and the most common full round count from the last five confirmed no-gi sessions of that format.
 - **Taps and technique updates.** Name an unnamed tap in place to avoid counting it twice. Tagging a technique or marking live use never changes proficiency. An explicit rating saves with the session. Undo on the confirmation reverses the whole save. Deleting the log later removes its taps and detaches its assessment links while keeping intentional ratings.
 - **Drafts.** Close and reopen + Log to resume. Reopen a session in Journey to resume its edits. Drafts are local to this device in `matlog_v1_session_drafts` and stay outside backup files. Restore asks before discarding them.
 - **Legacy blue belt assessment.** The original model uses mat time, skills, historical live results and consistency. Open it at the end of Development. Its historical formula remains separate from the current benchmark. The legacy assessment includes a checklist and a projected mat-time benchmark. Unassessed moves are excluded from averages.
 - **Drill queue.** Partner and solo drills with a timer and screen wake lock where supported.
-- **Competition mode.** A countdown with a prep plan by phase, A-game rehearsal from your game plan, weigh-ins and a match log.
+- **Competition mode.** Set a division, rules link, reminder and pinned web path alongside the countdown, optional checklist, weigh-ins and match history. Removing the path leaves the event intact.
 - **Coach report.** A one-page summary to share or print as a PDF.
-- **Game.** Follow a suggested path or save a compatible connection. Star a saved link for your A-game. The position star sets a shortcut. Plans keeps earlier choices without guessing where a technique landed. Map edits never change proficiency.
+- **Move web.** Choose a stem, position and move. Plain lines group moves. Solid arrows mark saved links and dashed arrows show possibilities. Use ＋ to build, Find for search and List for a gesture-free view. Live filters to stages 3–4. Explore includes unrated suggestions. Pin a move or star a saved landing. Game plans keeps earlier choices. Edits never rate a move.
 - **Library.** Search Core, All or Wishlist by alias, position and stage. Tap a technique to rate, inspect its mapping or see its landings. Custom techniques can stay unplaced.
-- **Performance.** Development opens the weighted checks and Athlete DNA. Tap an area to review three checks and their evidence. Training keeps weekly and monthly reviews. Use the rolling table in Log to record any subset of rounds. Only a confirmed total sets full volume.
+- **Performance.** Development opens the weighted checks and Athlete DNA. Tap an area to review three checks and their evidence. Training offers weekly and monthly reviews, 30/90-day and lifetime analytics and annual recaps. Use the rolling table in Log to record any subset of rounds. Only a confirmed total sets full volume.
 - **Blue belt benchmark.** Each area has three equally weighted checks. The highest qualifying stage earns its fraction of four. Unknown leaves the check open. Only show the weighted index once 80% of the weight and all eight areas are represented. The upper bound adds the weight still open. The model is personal and has no authority over promotion.
 
 ## Phase 2 catalogue audit
@@ -43,10 +44,22 @@ Scope references reviewed in December 2026 include the [Apex MMA no-gi beginner 
 
 ## Phase 3 handover
 
+The Phase 2 baseline is `d3917e4`. Opening an existing schema 5 save requires no new conversion. New fields are optional.
+
 - Keep schema 5 additive. A Phase 1 save is extended in memory. Before the first normal write its exact bytes go to `matlog_v1_pre_phase2` with numbered copies when needed. Settings can preview recovery copies. Restore replaces the full state after validation. Never merge two copies of a session grid.
 - `routeBook.edges` stores explicit source, technique and landing triples. Keep `gameplan` preferences and custom `placement` separate from inferred suggestions. `moves[id].credit` holds an optional confirmation, exclusion or instructor substitution. A rating change invalidates instructor corroboration of the prior stage. The mapping remains.
 - Derive the current view with `development()`. Reuse `CHECKS`, `developmentTrend()` and `styleProfile()`. Compare the same evidence under one rubric. Older undated baselines do not establish a change date. White belt promotions capture `promotions[].blueAssessment` at the time of recording. Never apply that index to a later rank.
 - `session.rolls` is the only rolling grid. `spars` is independent. `liveMoves` supports confidence and style without changing stages. Preserve Coach decisions under `settings.home`.
+
+- `routeBook.positions`, `attached`, `pins` and `hidden` customise the projection. Only `chains` confirms that a pair of saved transitions belongs together. Deleting a transition prunes invalid pairs. Competition `webPath` references resolve only against current saved paths.
+- `roundTiming.seconds` applies to the remaining rounds after subtracting `extra` groups of `{count, seconds}` from `spars`. Live time is part of class time. Missing lengths remain unknown. A historical positive `sparMins` may have been a default, so totals flag these calculations and never use them for suggestions. A null override clears the length without removing the original field.
+- `periodStats` uses confirmed no-gi sessions and an exclusive end date. Career XP is rebuilt by ID with 10 per session, 20 per first linked live check and 30 per event with matches. One level takes 100 XP. `settings.hideXP` controls visibility. No XP for victories, taps or building the web.
+
+## Release checks
+
+1. Keep an exported backup from the existing installation before upgrading. Compare session counts, notes, ratings, custom moves, favourite paths and both assessments after restore on a separate test origin.
+2. Run `npm test`. Check both themes in Safari and installed mode on an iPhone at the intended `/matlog/` path. Verify a cache upgrade to `matlog-v18`, an offline relaunch, web gestures and mixed-time editing. Verify the keyboard and safe areas on the physical device.
+3. After review, publish the development branch for a pull request into `main`. Merging updates GitHub Pages. Refresh online, confirm the new cache, then repeat the offline check. Keep the original export and avoid clearing site data.
 
 ## Code
 | File | Purpose |
@@ -56,7 +69,9 @@ Scope references reviewed in December 2026 include the [Apex MMA no-gi beginner 
 | `js/data.js` | Curriculum, tags, readiness model constants |
 | `js/catalogue.js`, `js/routes.js` | Canonical positions, directed possibilities, map and connection edits |
 | `js/development.js`, `js/intelligence.js` | Versioned rubric, evidence, trends, DNA and check review |
-| `js/rounds.js` | Optional aggregate grid and period breakdown |
+| `js/web.js`, `js/webview.js` | Move web projection, graph, list and touch controls |
+| `js/rounds.js`, `js/livetime.js` | Aggregate grid, precise lengths and coverage |
+| `js/career.js` | Reports, annual summaries, milestones and XP |
 | `js/store.js` | Storage, migration, date helpers |
 | `js/sessions.js`, `js/logger.js` | Session transactions, drafts, learned defaults and quick log |
 | `js/analytics.js` | Legacy readiness, streaks and reviews |

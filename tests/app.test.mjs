@@ -1035,3 +1035,42 @@ test('competition references only current saved paths, upcoming coach uses them 
   run("state.routeBook=editedRoutes(routeBook(),null,1,true)");
   assert.equal(run('!!savedPath(state.comps[0])'),false);
 });
+
+test('web focus prefers a connected predecessor, respects Live and deduplicates alternate landings',()=>{
+  const {run}=coachingApp(0);
+  run("const ui={webFilter:'live'};state.routeBook=linkedBook({edges:[STARTERS[0]]},STARTERS[4],STARTERS[1])");
+  assert.equal(run("webNext(STARTERS[4]).length"),0);
+  run("state.moves.g13.state=3;state.moves.p1.state=3;state.moves.st5.state=4");
+  assert.equal(run("webEntries('half-top','p1')[0].id"),'g13');
+  assert.equal(run("webNext(STARTERS[4])[0].id"),'p1');
+  run("ui.webFilter='explore';const ids=webNext(STARTERS[4]).map(e=>e.id)");
+  assert.equal(run('new Set(ids).size'),run('ids.length'));
+  assert.throws(()=>run("state.routeBook.positions=[{id:['pos_a'],group:'Guard',name:'Bad ID'}];validateRoutes(state)"),/custom position/);
+  assert.throws(()=>run("delete state.routeBook.edges;validateRoutes(state)"),/map connections/);
+});
+
+test('drafts protect mixed groups against unintentional clearing and reject malformed lengths',()=>{
+  const {run}=coachingApp(0);
+  run("const d=newSessionDraft();d.minutes=60;d.spars=null;d.roundTiming={seconds:300,extra:[{count:1,seconds:215}]};d.timingChanged=true");
+  assert.throws(()=>run("buildSessionUpdate(d)"),/round count/);
+  assert.throws(()=>run("d.roundTiming.extra=[null];storeDraft(d);recoveredDraft()"),/draft/);
+  assert.equal(run('liveSeconds({minutes:0,spars:1,sparMins:5})'),null);
+});
+
+test('editing class duration alone never turns an inherited historical length into a learned default',()=>{
+  const {run}=boot({...v4,sessions:[{id:'a',discipline:'nogi',date:'2026-09-30',minutes:90,spars:5,sparMins:5}]});
+  run("const d=newSessionDraft('a');d.minutes=80;state=buildSessionUpdate(d)");
+  assert.equal(run('liveSeconds(state.sessions[0])'),1500);
+  assert.equal(run('usualLength()'),null);
+  assert.throws(()=>run("const e=newSessionDraft('a');e.minutes=15;buildSessionUpdate(e)"),/historical length/);
+});
+
+test('timeline dates milestones by their first confirmed crossing and preserves streaks across gaps',()=>{
+  const {run}=coachingApp(6);
+  run("state.sessions.forEach((s,i)=>{s.date=addDays(todayISO(),i?-7*(i+2):0);s.minutes=300;s.spars=50});const line=careerStats().timeline");
+  for(const label of ['25 mat hours','250 rounds','4-week streak']){
+    assert.equal(run(`line.filter(a=>a.label==='${label}').length`),1);
+  }
+  assert.equal(run("line.find(a=>a.label==='25 mat hours').date"),run('state.sessions[1].date'));
+  assert.equal(run('careerStats().best'),5);
+});

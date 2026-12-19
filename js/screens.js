@@ -326,7 +326,8 @@ function trainingReviewHTML() {
     ? `${formatShort(r.from)} – ${formatShort(addDays(r.to, -1))}`
     : formatMonthYear(r.from);
   const feelings = r.sessions.filter(s => disciplineOf(s) === 'nogi' && s.rollFeel);
-  const current = r.confirmed;
+  const period=periodStats(r.from,r.to);
+  const current = period.volume;
   const note = (state.reviews[r.key] || {}).note || '';
   const series = weeklySeries(12, isCurrent ? todayISO() : addDays(r.to, -1));
 
@@ -351,7 +352,7 @@ function trainingReviewHTML() {
     <p class="period-caption">No-gi${current.count < r.cur.count ? ` · ${current.count} of ${r.cur.count} logs confirmed` : ''}
       ${current.count ? ` · Time in ${current.timed}/${current.count} · Rounds in ${current.counted}/${current.count}` : ''}
     </p>
-    ${developmentReview(periodStats(r.from,r.to))}
+    ${developmentReview(period)}
     ${feelings.length ? `<p class="period-caption">Latest roll feel · ${ROLL_FEELS[feelings[0].rollFeel]} on ${formatShort(feelings[0].date)} · ${feelings.length}/${current.count} rated</p>` : ''}
     ${r.previous ? `<p class="period-caption">Previous ${ui.reviewMode} · ${r.previous.count} of ${r.prev.count} logs confirmed no-gi</p>` : ''}
     <section class="home-block">
@@ -359,18 +360,16 @@ function trainingReviewHTML() {
       ${series.some(s=>s.sessions) ? `<button class="series-link" data-act="period-logs" data-from="${addDays(weekStart(isCurrent?todayISO():addDays(r.to,-1)),-77)}" data-to="${r.to}" aria-label="View source sessions">${weekBarsSVG(series)}</button>` : '<p class="period-caption">No confirmed sessions in these weeks.</p>'}
     </section>
 
-    ${r.tags.length ? `<div class="card"><div class="card-title">Struggles · ${r.eligible} eligible logs</div>
-      ${hbarsHTML(r.tags.map(([t,n]) => [tagLabel(t), n, `${n} of ${r.eligible} eligible logs`]), {max:r.eligible})}</div>` : ''}
     ${r.cur.count ? `<div class="section-head"><h2>Training details</h2>
       <button class="text-action" data-act="review-logs" data-date="${r.from}">All logs · ${r.cur.count} ${ICON.chev}</button></div>` : ''}
     ${current.count < r.cur.count ? `<p class="period-caption">${trainingSummary(r.cur)} including historical records</p>` : ''}
-    ${r.taps.inCount + r.taps.outCount ? `<div class="card"><div class="card-title">Recorded taps</div><p class="small muted">Counts may be partial.</p>
+    ${period.taps.inCount + period.taps.outCount ? `<div class="card"><div class="card-title">Recorded taps</div><p class="small muted">Complete in ${period.complete}/${current.count} no-gi logs. Other counts may be partial.</p>
       <div class="grid-2">
-        <div><div class="small muted" style="margin-bottom:6px">Caught me · ${r.taps.inCount}</div>${hbarsHTML(r.taps.caughtBy.map(([k, n]) => [subLabel(k), n]), { cls: 'accent' })}</div>
-        <div><div class="small muted" style="margin-bottom:6px">I caught · ${r.taps.outCount}</div>${hbarsHTML(r.taps.caught.map(([k, n]) => [subLabel(k), n]), { cls: 'green' })}</div>
+        <div><div class="small muted" style="margin-bottom:6px">Caught me · ${period.taps.inCount}</div>${hbarsHTML(period.taps.caughtBy.map(([k, n]) => [subLabel(k), n]), { cls: 'accent' })}</div>
+        <div><div class="small muted" style="margin-bottom:6px">I caught · ${period.taps.outCount}</div>${hbarsHTML(period.taps.caught.map(([k, n]) => [subLabel(k), n]), { cls: 'green' })}</div>
       </div></div>` : ''}
 
-    ${roundReport(r.sessions)}
+    ${roundReport(period.logs)}
     ${reviewEvidenceHTML(r)}
 
     ${r.focus.length ? `<div class="card"><div class="card-title">Focus</div>

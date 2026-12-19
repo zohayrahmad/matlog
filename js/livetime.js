@@ -15,7 +15,7 @@ function liveSeconds(s){
   const rows=timingRows(s);
   if(!rows.length||rows.some(g=>g.count<=0||!g.seconds))return null;
   const total=rows.reduce((n,g)=>n+g.count*g.seconds,0);
-  return s.minutes>0&&total>s.minutes*60?null:total;
+  return !Number.isSafeInteger(total)||s.minutes!=null&&total>s.minutes*60?null:total;
 }
 function validateTiming(s){
   const t=s.roundTiming;
@@ -44,7 +44,7 @@ function timingText(s){
   const n=liveSeconds(s);
   if(!s.spars)return '';
   if(n==null)return 'Live time unknown';
-  return timingRows(s).map(g=>g.count+' × '+liveDuration(g.seconds)).join(' + ')+' = '+liveDuration(n)+(s.roundsPartial?'+':'')+' live';
+  return timingRows(s).map(g=>g.count+' × '+liveDuration(g.seconds)).join(' + ')+' = '+liveDuration(n)+(s.roundsPartial?'+':'')+' live'+(!Object.hasOwn(s,'roundTiming')?' · historical length':'');
 }
 function usualLength(){
   return usualValue(state.sessions.filter(s=>disciplineOf(s)==='nogi'&&s.roundTiming&&s.spars>0&&!s.roundTiming.extra.length)
@@ -55,9 +55,14 @@ function initTiming(d,original){
   d.lengthLegacy=!!(original&&!Object.hasOwn(original,'roundTiming')&&d.roundTiming);
 }
 function applyTiming(d,s){
-  if(!d.timingChanged)return;
+  if(d.roundTiming&&d.spars==null)throw new BackupError('Enter the round count or clear the lengths before saving.');
+  if(d.lengthLegacy&&!d.timingChanged){
+    if(d.spars&&liveSeconds(s)==null)throw new BackupError('Check the historical length, count or class duration.');
+    return;
+  }
   s.roundTiming=d.spars?d.roundTiming:null;
   if(d.spars&&s.roundTiming){
+    if(!s.roundTiming.seconds||s.roundTiming.extra.some(g=>!g.seconds||!g.count))throw new BackupError('Complete every length and count, or clear the lengths.');
     if(timingRows(s)[0].count<1)throw new BackupError('Keep at least one round at the first length or remove an extra group.');
     if(liveSeconds(s)==null)throw new BackupError('Live time exceeds class time. Correct the lengths, count or duration.');
   }
@@ -65,7 +70,7 @@ function applyTiming(d,s){
 }
 function lengthHTML(){
   const d=draft,t=roundTiming(d);
-  if(!d.spars)return '';
+  if(!d.spars)return t?'<div class="length-box">Enter rounds to keep lengths. <button class="text-action" data-act="length" data-mode="clear">Clear lengths</button></div>':'';
   const usual=usualLength(),lengths=[...new Set([180,240,300,360,usual].filter(Boolean))];
   const rows=timingRows(d);
   const times=(i,sec)=>`<div class="clock-input"><label>Min<input data-time="min" data-row="${i}" type="number" inputmode="numeric" min="0" value="${Math.floor(sec/60)}"></label>
@@ -85,6 +90,7 @@ function lengthHTML(){
 function timingFeedback(d){
   const t=roundTiming(d);
   if(!t||!d.spars)return '';
+  if(t.extra.some(g=>!Number.isSafeInteger(g.count)||g.count<=0))return 'Enter a round count or remove the group.';
   if(d.timeInvalid)return 'Use whole minutes and 0–59 seconds.';
   if(timingRows(d)[0]?.count<1)return 'Correct the total or remove a group.';
   if(liveSeconds(d)==null)return 'Check lengths and class duration.';
@@ -96,6 +102,8 @@ function lengthAction(el){
   if(mode==='custom'){
     d.customLength=!d.customLength;
     if(!t)d.roundTiming={seconds:0,extra:[]};
+    else if(!d.customLength&&!t.seconds&&!t.extra.length)d.roundTiming=null;
+    return updateLog();
   }else if(mode==='clear'||(n&&t?.seconds===Number(n)&&!t.extra.length)){
     d.roundTiming=null;d.customLength=false;
   }else if(mode==='add'||mode==='split'){
@@ -113,6 +121,11 @@ function lengthInput(el){
   const get=k=>Number($(`[data-time="${k}"][data-row="${i}"]`).value);
   if(el.dataset.time==='count'){
     const count=get('count');
+    if(!Number.isSafeInteger(count)||count<0){
+      el.value=group.count;
+      $('#liveCalc').textContent='Use a whole number of rounds.';
+      return;
+    }
     d.spars+=count-group.count;group.count=count;
     const row=$('[data-quantity="spars"]');
     row.outerHTML=numberRow('spars','Live rounds',[0,3,4,5,6],null);

@@ -103,6 +103,11 @@ function recoveredDraft(id = null) {
   // Phase 1 editing drafts omitted the grid. Inherit the original before
   // the first new tap so it cannot replace remembered rounds.
   if(!Object.hasOwn(d,'roundTiming'))initTiming(d,state.sessions.find(s=>s.id===id));
+  const timing=d.roundTiming;
+  if(timing!=null && (!isRecord(timing)||!Array.isArray(timing.extra)||![timing,...timing.extra].every((g,i)=>isRecord(g)
+    &&Number.isSafeInteger(g.seconds)&&g.seconds>=0&&(!i||Number.isSafeInteger(g.count)&&g.count>=0)))){
+    throw new BackupError('Cannot read the round lengths in this draft. Saved sessions are unchanged.');
+  }
   d.rolls ??= state.sessions.find(s=>s.id===id)?.rolls || {};
   // A crash between saving and clearing the draft must not create a second log.
   if (state.sessions.some(s => s.id === d.saveId || s.logRevision === d.saveId)) {
@@ -162,7 +167,7 @@ function buildSessionUpdate(d) {
   }
   if (d.rolls) s.rolls = d.rolls;
   if(d.timingChanged || d.roundTiming && (s.spars!==original?.spars || s.minutes!==original?.minutes))
-    applyTiming({...d,timingChanged:true},s);
+    applyTiming(d,s);
   if (gridConflict(s) && (!original || original.spars !== s.spars || JSON.stringify(s.rolls) !== JSON.stringify(original.rolls))) {
     throw new BackupError('More outcomes than rounds. Adjust the grid or update the total.');
   }
