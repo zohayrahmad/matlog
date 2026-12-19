@@ -21,6 +21,7 @@ function sessionCardHTML(s) {
           <span class="meta">${[s.minutes != null && s.minutes + ' min', roundText(s), disciplineOf(s) === 'unknown' && 'Discipline unconfirmed', disciplineOf(s) === 'gi' && 'Gi'].filter(Boolean).join(' · ')}</span>
           ${s.rollFeel ? `<span class="tag type">${ROLL_FEELS[s.rollFeel]}</span>` : s.feel ? `<span class="feel-mini" title="${FEEL[s.feel].label}">${[1, 2, 3, 4].map(i => `<i class="${i <= s.feel ? 'f' : ''}"></i>`).join('')}</span>` : ''}
         </div>
+        ${s.spars?`<div class="note">${timingText(s)}${liveSeconds(s)!=null?' · calculated':''}</div>`:''}
         <div class="covered">${escapeHtml(title)}</div>
         ${note ? `<div class="note">${escapeHtml(note)}</div>` : ''}
         ${taps ? `<div class="note">${escapeHtml(taps)}</div>` : ''}

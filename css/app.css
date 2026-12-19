@@ -1226,3 +1226,15 @@ button, input, select, summary, .text-action { touch-action: manipulation; }
  @keyframes web-show {from {opacity:.3;}to{opacity:1;}}
 }
 
+
+.length-box {padding-bottom:6px;}
+.length-options,.length-actions,.mixed-time,.clock-input {display:flex;gap:6px;align-items:center;flex-wrap:wrap;}
+.length-options .log-option {flex:1;padding:6px 8px;font-size:.85rem;white-space:nowrap;}
+.mixed-time,.clock-input {margin-top:8px;}
+.mixed-time .clock-input {margin:0;}
+.mixed-time label,.clock-input label {display:grid;gap:2px;font-size:.74rem;color:var(--ink-2);}
+.length-box input[type=number] {width:68px;min-height:44px;padding:6px 10px;font-size:1rem;}
+.length-actions {justify-content:space-between;gap:4px;}
+.length-actions button {font-size:.79rem;}
+#liveCalc:not(:empty) {margin-top:10px;font-size:.84rem;color:var(--accent);font-weight:610;}
+

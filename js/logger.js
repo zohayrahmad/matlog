@@ -209,6 +209,7 @@ function sessionSheetHTML() {
       </div>
       ${numberRow('minutes','Duration · min',[45,60,75,90],suggested.minutes)}
       ${numberRow('spars','Live rounds',[0,3,4,5,6],suggested.spars)}
+      <div id="lengthPanel">${lengthHTML()}</div>
       <div id="rolling">${rollingHTML()}</div>
       ${logPanel('reflection','<path d="M5 4h14v16H5zM9 9h6M9 13h4"/>','Reflection',reflectionCount || (d.notes || d.workedNote || d.workOnNote || d.covered ? 'Notes' : 'Worked · Struggled'),reflectionPanel)}
       ${logPanel('techniques','<path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/>','Techniques',d.moves.length || 'Attach or rate',techniquesPanel)}
@@ -261,6 +262,7 @@ function changeRoundCount(value) {
     d.liveMoves = [];
   }
   if (!value) d.roundsPartial = false;
+  if(value===0 && d.roundTiming){d.roundTiming=null;d.customLength=false;d.timingChanged=true;}
   d.spars = value;
 }
 
@@ -302,6 +304,7 @@ function logChoice(el) {
 }
 
 function logInput(el) {
+  if(el.dataset.time)return lengthInput(el);
   const { field, tap, nameTap, rating, correction } = el.dataset;
   const d = draft;
   if (tap && el.value) recordTap(d, tap, el.value);
@@ -322,11 +325,15 @@ function logInput(el) {
       changeRoundCount(value);
       if (d.spars !== value) { el.value = old ?? ''; return; }
       $('#partialRounds').innerHTML = partialRoundsOption();
+      $('#lengthPanel').innerHTML=lengthHTML();
       if (old === 0 || value === 0 || recorded(d.rolls)) {
         $('#rolling').innerHTML = rollingHTML();
         if (d.panels.techniques) $('[data-panel="techniques"]').nextElementSibling.innerHTML = techniquesPanel();
       }
-    } else d.minutes = value;
+    } else {
+      d.minutes = value;
+      if($('#liveCalc'))$('#liveCalc').textContent=timingFeedback(d);
+    }
     const group = el.closest('.quantity');
     group.querySelectorAll('.quantity-items .log-option').forEach(b => {
       b.classList.remove('suggested'); b.setAttribute('aria-pressed', 'false');

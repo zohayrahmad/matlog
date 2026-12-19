@@ -159,6 +159,7 @@ function validateBackup(d) {
   for (const m of d.customMoves || []) check(typeof m.name === 'string' && typeof m.cat === 'string', 'custom move');
   for (const s of d.sessions) {
     validateSessionDetails(s);
+    validateTiming(s);
     for (const key of ['minutes', 'spars', 'sparMins', 'mood']) check(s[key] == null || (Number.isFinite(s[key]) && s[key] >= 0), key);
     check(s.feel == null || validLevel(s.feel), 'roll assessment');
     for (const key of ['workOn', 'moves', 'partners']) {

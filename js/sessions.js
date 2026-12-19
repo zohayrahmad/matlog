@@ -56,6 +56,7 @@ function newSessionDraft(id = null) {
     worked: [], workOn: [], workedNote: '', workOnNote: '', notes: '', covered: '',
     moves: [], liveMoves: [], ratings: {}, moveSearch: '', panels: {},
   };
+  initTiming(d,original);
   if (original) {
     for (const key of LOG_FIELDS) {
       const value = original[key];
@@ -101,6 +102,7 @@ function recoveredDraft(id = null) {
   }
   // Phase 1 editing drafts omitted the grid. Inherit the original before
   // the first new tap so it cannot replace remembered rounds.
+  if(!Object.hasOwn(d,'roundTiming'))initTiming(d,state.sessions.find(s=>s.id===id));
   d.rolls ??= state.sessions.find(s=>s.id===id)?.rolls || {};
   // A crash between saving and clearing the draft must not create a second log.
   if (state.sessions.some(s => s.id === d.saveId || s.logRevision === d.saveId)) {
@@ -138,7 +140,7 @@ function roundText(s) {
 
 function sessionSummary(s, events) {
   const counts = [s.minutes != null ? s.minutes + ' min' : '',
-    roundText(s),
+    roundText(s), timingText(s),
     ROLL_FEELS[s.rollFeel], recorded(s.rolls) && gridSummary(s), tapText(s.tapCoverage, events)];
   return counts.filter(Boolean).join(' · ');
 }
@@ -159,6 +161,8 @@ function buildSessionUpdate(d) {
     s.confirmedStruggles = s.workOn.filter(tag => selected.includes(tag) || !original.workOn.includes(tag));
   }
   if (d.rolls) s.rolls = d.rolls;
+  if(d.timingChanged || d.roundTiming && (s.spars!==original?.spars || s.minutes!==original?.minutes))
+    applyTiming({...d,timingChanged:true},s);
   if (gridConflict(s) && (!original || original.spars !== s.spars || JSON.stringify(s.rolls) !== JSON.stringify(original.rolls))) {
     throw new BackupError('More outcomes than rounds. Adjust the grid or update the total.');
   }

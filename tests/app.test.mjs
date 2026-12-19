@@ -951,3 +951,37 @@ test('web growth excludes first inventory, subsequent corrections and undone sta
   run("undoRating(ratingHistory('g13').at(-1))");
   assert.equal(run('growth()'),0);
 });
+
+test('round lengths are independent of outcomes, partial counts, class time and assessments',()=>{
+  const {run}=coachingApp(0);
+  run("const d=newSessionDraft();d.spars=3;d.minutes=90;d.timingChanged=true;d.roundTiming={seconds:300,extra:[]};changeGrid(d,'plus','peer','win');changeGrid(d,'plus','peer','even')");
+  assert.equal(run('liveSeconds(buildSessionUpdate(d).sessions[0])'),900);
+  run('d.spars=5;d.roundTiming.extra.push({count:2,seconds:360});storeDraft(d);const mixed=buildSessionUpdate(recoveredDraft());restoreBackup(prepareBackup(JSON.stringify(mixed)).data)');
+  assert.equal(run('liveSeconds(state.sessions[0])'),1620);
+  assert.equal(run('totals(state.sessions).hours'),1.5);
+  assert.equal(run('totals(state.sessions).rounds'),5);
+  assert.equal(run('development().assessed'),0);
+  assert.equal(run('usualLength()'),null);
+  run("const edit=newSessionDraft(state.sessions[0].id);edit.roundTiming.extra[0].seconds=215;edit.timingChanged=true;edit.roundsPartial=true");
+  assert.equal(run("liveSeconds(buildSessionUpdate(edit).sessions[0])"),1330);
+  assert.equal(run("liveSummary([edit]).full"),0);
+  assert.equal(run('liveSeconds(state.sessions[0])'),1620);
+  assert.throws(()=>run("edit.minutes=20;buildSessionUpdate(edit)"),/exceeds/);
+  assert.throws(()=>run("edit.minutes=90;edit.spars=2;buildSessionUpdate(edit)"),/one round/);
+});
+
+test('explicit zero and unknown live time differ, legacy length survives backfill and clear',()=>{
+  const {run}=boot({...v4,sessions:[{id:'a',discipline:'nogi',date:'2026-09-30',minutes:90,spars:5,sparMins:5}]});
+  assert.equal(run('liveSeconds(state.sessions[0])'),1500);
+  assert.equal(run('liveSeconds({spars:3,sparMins:0})'),null);
+  assert.equal(run('liveSeconds({spars:null,sparMins:5})'),null);
+  assert.equal(run('liveSeconds({spars:0})'),0);
+  assert.equal(run('usualLength()'),null);
+  assert.deepEqual(run('liveSummary([...state.sessions,{spars:0},{spars:4}])'),{seconds:1500,known:2,full:2,count:3,rounds:5});
+  run("const d=newSessionDraft('a');d.timingChanged=true;d.roundTiming=null;state=buildSessionUpdate(d)");
+  assert.equal(run('liveSeconds(state.sessions[0])'),null);
+  assert.equal(run('state.sessions[0].sparMins'),5);
+  run("const e=newSessionDraft('a');e.timingChanged=true;e.roundTiming={seconds:275,extra:[]};state=buildSessionUpdate(e)");
+  assert.equal(run('usualLength()'),275);
+  assert.throws(()=>run("state.sessions[0].roundTiming.seconds=-1;validateBackup(state)"));
+});
