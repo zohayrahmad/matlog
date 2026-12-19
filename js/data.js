@@ -185,8 +185,10 @@ const BELTS = [
 const SESSION_TYPES = [
   { id: 'class',   label: 'Class' },
   { id: 'open',    label: 'Open mat' },
-  { id: 'private', label: 'Private' },
-  { id: 'comp',    label: 'Comp' },
+  { id: 'positional', label: 'Positional practice' },
+  { id: 'wrestling', label: 'Wrestling for BJJ' },
+  { id: 'comp', label: 'Competition' },
+  { id: 'custom', label: 'Custom practice' },
 ];
 
 // How the live rounds went, overall. One tap instead of counting taps.
@@ -203,6 +205,7 @@ const WORK_TAGS = [
   { id: 'standup',         label: 'Standup / takedowns' },
   { id: 'guard-retention', label: 'Guard retention' },
   { id: 'passing',         label: 'Guard passing' },
+  { id: 'sweeps',          label: 'Sweeps' },
   { id: 'closed-guard',    label: 'Closed guard game' },
   { id: 'half-guard',      label: 'Half guard' },
   { id: 'open-guard',      label: 'Open guard' },
@@ -221,6 +224,7 @@ const WORK_TAGS = [
 const TAG_MOVES = {
   'standup':         ['st1', 'st2', 'st5', 'st7', 'st12', 'st11'],
   'guard-retention': ['g16', 'f1', 'g9', 'o9', 'c1'],
+  'sweeps':          ['g13', 'g11', 'g2', 'g3'],
   'passing':         ['p1', 'p2', 'p4', 'p8', 'p7'],
   'closed-guard':    ['g1', 'g2', 'g3', 'g5', 'g6', 'g7'],
   'half-guard':      ['g9', 'g10', 'g11', 'g12'],

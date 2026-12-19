@@ -21,17 +21,15 @@ const ACTIONS = {
   'sheet-close': () => closeSheet(),
 
   /* session */
-  'log-new': () => { draft = newSessionDraft(null); openSheet(sessionSheetHTML()); },
-  'log-edit': el => { draft = newSessionDraft(el.dataset.id); openSheet(sessionSheetHTML()); },
-  'save-session': () => saveSessionFromDraft(),
-  'delete-session': () => {
-    const id = draft.id;
-    const snapshot = { sessions: state.sessions.slice(), taps: state.taps.slice() };
-    state.sessions = state.sessions.filter(s => s.id !== id);
-    state.taps = state.taps.filter(t => t.sessionId !== id);
-    if (!save()) return; closeSheet(); renderScreen();
-    toast('Session deleted', { label: 'Undo', fn: () => { state.sessions = snapshot.sessions; state.taps = snapshot.taps; if (!save()) return; renderScreen(); toast('Restored'); } });
-  },
+  'log-new': () => openSession(),
+  'log-edit': el => openSession(el.dataset.id),
+  'save-session': () => saveLog(),
+  'delete-session': () => saveLog(true),
+  'discard-session': () => discardLog(),
+  'log-choice': el => logChoice(el),
+  'log-panel': el => toggleLogPanel(el.dataset.panel),
+  'log-done': () => closeSheet(),
+  'undo-session': () => undoLog(),
 
   /* generic draft edits */
   'd-set': el => {
@@ -52,41 +50,6 @@ const ACTIONS = {
     draft[k] = Math.min(max, Math.max(min, (draft[k] || 0) + Number(el.dataset.d)));
     rerenderSheet();
   },
-  'd-focus': el => {
-    const v = Number(el.dataset.v);
-    if (v === 0) delete draft.focus[el.dataset.id]; else draft.focus[el.dataset.id] = v;
-    rerenderSheet();
-  },
-  'd-tap': el => {
-    const map = el.dataset.dir === 'in' ? draft.tapsIn : draft.tapsOut;
-    map[el.dataset.sub] = (map[el.dataset.sub] || 0) + 1;
-    rerenderSheet();
-  },
-  'd-tap-clear': () => { draft.tapsIn = {}; draft.tapsOut = {}; rerenderSheet(); },
-  'd-more': () => { draft.more = !draft.more; rerenderSheet(); },
-  'd-flag': el => { draft[el.dataset.k] = !draft[el.dataset.k]; rerenderSheet(); },
-  'd-roll': el => {
-    const l = el.dataset.l, r = el.dataset.r;
-    draft.rolls[l] = draft.rolls[l] || {};
-    draft.rolls[l][r] = (draft.rolls[l][r] || 0) + 1;
-    haptic(); rerenderSheet();
-  },
-  'd-roll-clear': () => { draft.rolls = {}; rerenderSheet(); },
-  'd-partner-add': () => addPartner(draft.partnerInput),
-  'd-partner-pick': el => addPartner(el.dataset.v),
-  'd-partner-rm': el => { draft.partners = draft.partners.filter(p => p !== el.dataset.v); rerenderSheet(); },
-  'd-pos': el => {
-    if (!draft.posPick) return;
-    draft.positional.push({ pos: draft.posPick, result: el.dataset.r });
-    haptic(); rerenderSheet();
-  },
-  'd-pos-rm': el => { draft.positional.splice(Number(el.dataset.i), 1); rerenderSheet(); },
-  'voice-start': () => startVoice(),
-  'voice-stop': () => stopVoice(),
-  'voice-apply': () => { applyVoice(); rerenderSheet(); },
-  'voice-close': () => { draft.voice = null; rerenderSheet(); },
-  'd-addmove': el => { draft.moves.push(el.dataset.id); draft.moveSearch = ''; rerenderSheet(); },
-
   /* skills */
   'skills-tab': el => {
     ui.skillsTab = el.dataset.v;
@@ -377,6 +340,7 @@ function openMove(id, pane = 'stage') {
 }
 
 function canLeaveMove() {
+  if (draft?.kind === 'session' && draft.unsaved) return confirm('The draft could not be saved. Close and lose unsaved changes?');
   if (draft?.kind !== 'move' || draft.pane !== 'notes') return true;
   const move = state.moves[draft.id];
   return (draft.notes === (move.notes || '') && draft.link === (move.link || '')) ||
@@ -426,15 +390,6 @@ document.addEventListener('change', e => {
   $('[data-filter="' + key + '"]').focus({ preventScroll: true });
 });
 
-
-function addPartner(name) {
-  const n = (name || '').trim().replace(/\s+/g, ' ');
-  if (!n) return;
-  const existing = partnerList().find(p => p.toLowerCase() === n.toLowerCase()) || capitalize(n);
-  if (!draft.partners.includes(existing)) draft.partners.push(existing);
-  draft.partnerInput = '';
-  rerenderSheet();
-}
 
 /* ---------- backup / restore ---------- */
 async function exportData() {
@@ -507,8 +462,12 @@ function previewRestore(raw) {
 
 function finishRestore() {
   if (draft?.kind !== 'restore') return;
-  try { restoreBackup(draft.data); }
+  try {
+    if (localStorage.getItem(LOG_DRAFTS) && !confirm('Restoring also discards unsaved session drafts. Continue?')) return;
+    restoreBackup(draft.data);
+  }
   catch (err) { alert(err instanceof BackupError ? err.message : STORAGE_HELP); return; }
+  localStorage.removeItem(LOG_DRAFTS);
   clearTimeout(reviewSaveTimer);
   closeSheet();
   applyTheme();
@@ -572,23 +531,12 @@ document.addEventListener('pointerover', e => {
 let reviewSaveTimer;
 document.addEventListener('input', e => {
   const el = e.target;
-  if (el.dataset.bindVoice && draft?.voice) { draft.voice.text = el.value; return; }
+  if (draft?.kind === 'session') { logInput(el); return; }
   if (el.dataset.bind && draft) {
     draft[el.dataset.bind] = el.dataset.num ? (Number(el.value) || 0) : el.value;
-    // minutes typed by hand: update the chips without stealing focus
-    if (el.dataset.bind === 'minutes') {
-      document.querySelectorAll('[data-k="minutes"]').forEach(c => c.classList.toggle('on', Number(c.dataset.v) === draft.minutes));
-    }
-    if (el.dataset.bind === 'date') {
-      document.querySelectorAll('[data-k="date"]').forEach(c => c.classList.toggle('on', c.dataset.v === draft.date));
-    }
     return;
   }
   switch (el.dataset.input) {
-    case 'move-search':
-      draft.moveSearch = el.value;
-      $('#moveResults').innerHTML = moveResultsHTML();
-      break;
     case 'log-search':
       ui.logSearch = el.value;
       $('#logList').innerHTML = logListHTML();
@@ -615,7 +563,6 @@ document.addEventListener('keydown', e => {
     else if (first && !e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
   if (e.key === 'Escape' && $('#sheetBg').classList.contains('open')) closeSheet();
-  if (e.key === 'Enter' && e.target.dataset?.bind === 'partnerInput') { e.preventDefault(); addPartner(draft.partnerInput); }
 });
 window.addEventListener('scroll', () => $('#tip').classList.remove('show'), { passive: true });
 

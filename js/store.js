@@ -115,6 +115,16 @@ const validDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) &&
 const validLevel = n => Number.isInteger(n) && n >= 0 && n <= 4;
 const validId = id => typeof id === 'string' && id.length > 0 && !(id in Object.prototype) && !/["'<>]/.test(id);
 
+function validateSessionDetails(s) {
+  for (const key of ['opponents', 'worked', 'liveMoves']) {
+    if (key in s) check(Array.isArray(s[key]) && s[key].every(v => typeof v === 'string'), key);
+  }
+  if (s.roundsPartial != null) check(typeof s.roundsPartial === 'boolean', 'round count');
+  if (s.tapCoverage != null) check(['none', 'partial', 'complete'].includes(s.tapCoverage), 'tap coverage');
+  if (s.rollFeel != null) check(['tough', 'mixed', 'strong'].includes(s.rollFeel), 'roll feel');
+  if (s.workedNote != null) check(typeof s.workedNote === 'string', 'reflection');
+}
+
 function validateBackup(d) {
   check(isRecord(d), 'backup');
   const version = d.schemaVersion === undefined ? 1 : d.schemaVersion;
@@ -147,6 +157,7 @@ function validateBackup(d) {
   }
   for (const m of d.customMoves || []) check(typeof m.name === 'string' && typeof m.cat === 'string', 'custom move');
   for (const s of d.sessions) {
+    validateSessionDetails(s);
     for (const key of ['minutes', 'spars', 'sparMins', 'mood']) check(s[key] == null || (Number.isFinite(s[key]) && s[key] >= 0), key);
     check(s.feel == null || validLevel(s.feel), 'roll assessment');
     for (const key of ['workOn', 'moves', 'partners']) {

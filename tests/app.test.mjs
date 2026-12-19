@@ -126,25 +126,6 @@ test('historical discipline retained outside the no-gi catalogue, categories ren
   assert.doesNotMatch(src, /\bgi\b|no-gi|nogi/i);
 });
 
-test('voice/text summary fills the form', () => {
-  const app = boot();
-  const { patch } = app.run(`parseSessionText("90 minute class, five rounds of 6 minute rounds. We drilled knee cut passing. Got smashed, caught by a heel hook twice, I caught someone with a triangle. Struggled with guard retention and got gassed. Knee is a bit sore.")`);
-  assert.equal(patch.minutes, 90);
-  assert.equal(patch.spars, 5);
-  assert.equal(patch.sparMins, 6);
-  assert.equal(patch.feel, 1);
-  assert.deepEqual(patch.tapsIn, { heelhook: 2 });
-  assert.deepEqual(patch.tapsOut, { triangle: 1 });
-  assert.ok(patch.workOn.includes('guard-retention'));
-  assert.ok(patch.moves.includes('p1'));
-  assert.equal(patch.injury, 'Knee');
-  const p2 = app.run(`parseSessionText("open mat, an hour and a half, 8 rolls, felt competitive").patch`);
-  assert.equal(p2.type, 'open');
-  assert.equal(p2.minutes, 90);
-  assert.equal(p2.spars, 8);
-  assert.equal(p2.feel, 3);
-});
-
 test('rolls by level score against blue-belt benchmarks', () => {
   const app = boot({ ...v1, sessions: [
     { id: 'r1', date: '2026-10-01', minutes: 60, rolls: { peer: { win: 2, even: 2 }, newer: { win: 3 }, higher: { even: 1, loss: 2 } } },
@@ -379,4 +360,153 @@ test('rating and undo fail atomically on quota errors', () => {
   assert.throws(() => app.run("undoRating(ratingHistory('e3')[0])"));
   assert.equal(app.store.matlog_v1, saved);
   assert.equal(app.run('JSON.stringify(state)'), saved);
+});
+
+test('logger learns only from the five latest comparable confirmed sessions and never fills results', () => {
+  const sessions = [70, 105, 80, 60, 90, 25].map((minutes,i) => ({
+    id: 'lesson' + i, date: '2026-09-' + (26-i), type: 'wrestling', discipline: 'nogi', minutes,
+    spars: [4, 3, 4, 3, 8, 3][i], rollFeel: 'strong', opponents: ['newer'],
+  }));
+  sessions.push({ id:'other', type:'open', date:'2026-09-27', minutes: 190, discipline:'nogi' },
+    { id:'gi', type:'wrestling', date:'2026-09-28', minutes: 190, gi:'gi' },
+    { id:'unknown', type:'wrestling', date:'2026-09-29', minutes: 190 });
+  const app = boot({ ...v4, sessions, taps: [] });
+  assert.deepEqual(app.run("sessionSuggestions('wrestling')"), {minutes:80, spars:4});
+  assert.deepEqual(app.run("sessionSuggestions('open')"), {minutes:null, spars:null});
+  const d = app.run('newSessionDraft()');
+  assert.equal(d.type, 'wrestling');
+  assert.equal(d.date, '2026-10-04');
+  for (const key of ['minutes','spars','rollFeel','tapCoverage']) assert.equal(d[key], null);
+  for (const key of ['opponents','taps','worked','workOn','moves']) assert.deepEqual(d[key], []);
+  sessions[0].minutes = null;
+  sessions[1].minutes = null;
+  sessions[2].minutes = null;
+  sessions[2].spars = sessions[1].spars = sessions[0].spars = 0;
+  assert.deepEqual(boot({...v4,sessions}).run("sessionSuggestions('wrestling')"), {minutes:null,spars:0});
+});
+
+test('zero rounds, missing numbers, remembered taps and confirmed totals have distinct summaries', () => {
+  const app = loadApp({},NOW);
+  app.run("const d = newSessionDraft(); d.spars = 0; commitSession(d);");
+  assert.equal(app.run("sessionSummary(state.sessions[0],[])"),'No rolls');
+  assert.equal(app.run('state.sessions[0].minutes'),null);
+  assert.throws(() => app.run('commitSession(d)'));
+  assert.equal(app.run('state.sessions.length'),1);
+  app.run("const mixed = newSessionDraft(); mixed.opponents = ['newer','similar','purple']; mixed.rollFeel = 'mixed'; recordTap(mixed,'out','rnc'); commitSession(mixed);");
+  assert.equal(app.run("tapText('partial',state.taps)"),'1 for · Remembered only');
+  assert.equal(app.run("tapText('complete',state.taps)"),'1 for · 0 against · All counted');
+  assert.equal(app.run("tapText('none',[])"),'No taps');
+  assert.equal(app.run("tapText(null,[])"),'');
+  assert.equal(app.run("state.taps[0].opp"),undefined);
+  assert.deepEqual(app.run("state.sessions.find(s => s.id === mixed.saveId).rolls"),{});
+  app.run("const edit = newSessionDraft(mixed.saveId); recordTap(edit,'in','unnamed'); commitSession(edit)");
+  assert.deepEqual(app.run("tapSummary(state.taps).caughtBy"),[['unnamed',1]]);
+  app.run("const nameTap = newSessionDraft(mixed.saveId); nameTap.taps[1].sub='armbar'; commitSession(nameTap)");
+  assert.deepEqual(app.run("tapSummary(state.taps).caughtBy"),[['armbar',1]]);
+  assert.equal(app.run("state.taps.length"),2);
+});
+
+test('editing preserves unfamiliar session and tap fields, stable IDs, retired inputs and standalone taps', () => {
+  const app = boot(v4);
+  const before = app.run("state");
+  app.run("const d = newSessionDraft('b'); d.notes = 'Example'; commitSession(d)");
+  const after = app.run("state");
+  for (const [key,value] of Object.entries(before.sessions[1])) assert.deepEqual(after.sessions[1][key],value);
+  assert.deepEqual(after.taps.find(t=>t.id==='t2'),v4.taps[1]);
+  app.run("const e = newSessionDraft('b'); e.date = '2026-09-25'; commitSession(e)");
+  assert.equal(app.run("state.taps.find(t=>t.id==='t2').date"),'2026-09-25');
+  assert.equal(app.run("state.taps.find(t=>t.id==='t2').extra"),1);
+  const saved = app.store.matlog_v1;
+  app.run("const undoDelete = commitSession(newSessionDraft('b'),true)");
+  assert.deepEqual(app.run('state.taps.map(t => t.id)'),['t1','t3']);
+  app.run('undoDelete()');
+  assert.equal(app.store.matlog_v1,saved);
+  assert.throws(()=>app.run('commitSession(d)'));
+});
+
+test('interrupted new and edited logs recover separately and cannot resurrect a saved draft', () => {
+  const app = boot(v4);
+  const initial = app.store.matlog_v1;
+  app.run("const n = newSessionDraft(); n.notes='Sample note'; recordTap(n,'in','triangle'); storeDraft(n); const e=newSessionDraft('a'); e.workOn=['sweeps']; storeDraft(e)");
+  assert.equal(app.store.matlog_v1,initial);
+  const resumed = loadApp(app.store,NOW);
+  assert.equal(resumed.run("recoveredDraft().notes"),'Sample note');
+  assert.deepEqual(resumed.run("recoveredDraft('a').workOn"),['sweeps']);
+  resumed.run('commitSession(recoveredDraft())');
+  assert.equal(resumed.run('recoveredDraft()'),null);
+  assert.equal(resumed.run('state.sessions.length'),4);
+  assert.equal(resumed.run('state.taps.length'),4);
+  resumed.run("forgetDraft(recoveredDraft('a'))");
+  assert.equal(resumed.run("recoveredDraft('a')"),null);
+});
+
+test('live tags do not promote, explicit changes commit once with the log and undo restores everything', () => {
+  const app = boot(v4);
+  const before=app.store.matlog_v1;
+  app.run("const d=newSessionDraft(); d.moves=['e1','st5']; d.liveMoves=['e1']; d.ratings.st5={before:3,to:4}; recordTap(d,'out','triangle'); const undoSave=commitSession(d)");
+  assert.equal(app.run("moveState('e1')"),0);
+  assert.deepEqual(app.run("ratingHistory('e1')"),[]);
+  assert.equal(app.run("moveState('st5')"),4);
+  assert.equal(app.run("ratingHistory('st5')[0].sessionId"),app.run('d.saveId'));
+  assert.equal(app.run("ratingHistory('st5')[0].source"),'session');
+  const saved = app.store.matlog_v1;
+  const restored = loadApp({},NOW);
+  restored.run('restoreBackup(prepareBackup(' + JSON.stringify(saved) + ').data)');
+  assert.deepEqual(restored.run('state'),app.run('state'));
+  app.run('undoSave()');
+  assert.equal(app.store.matlog_v1,before);
+  restored.run("const edit = newSessionDraft(state.sessions[0].id); edit.notes='New note'; commitSession(edit)");
+  assert.equal(restored.run("ratingHistory('st5').length"),1);
+  restored.run('commitSession(newSessionDraft(state.sessions[0].id),true)');
+  assert.equal(restored.run("moveState('st5')"),4);
+  assert.equal(restored.run("ratingHistory('st5')[0].sessionId"),undefined);
+});
+
+test('failed writes and stale pending ratings preserve saved data and draft', () => {
+  const app = boot(v4);
+  app.run("const d=newSessionDraft(); d.moves=['e2']; d.ratings.e2={before:1,to:3}; recordTap(d,'in','rnc'); storeDraft(d)");
+  const saved=app.store.matlog_v1;
+  const blocked = loadApp(app.store,NOW,'matlog_v1');
+  assert.throws(()=>blocked.run('commitSession(recoveredDraft())'),/quota/);
+  assert.equal(blocked.store.matlog_v1,saved);
+  assert.equal(blocked.run('JSON.stringify(state)'),saved);
+  assert.equal(blocked.run('recoveredDraft().taps.length'),1);
+  app.run("commitAssessment(withRating(state,'e2',4))");
+  assert.throws(()=>app.run('commitSession(d)'),/rating changed/);
+  assert.equal(app.run("moveState('e2')"),4);
+  assert.equal(app.run('state.sessions.length'),3);
+});
+
+test('local training dates span both UK daylight-saving transitions and Monday boundaries', () => {
+  const old = process.env.TZ;
+  try {
+    process.env.TZ = 'Europe/London';
+    const app = loadApp({}, NOW);
+    for (const [sun,mon,hours] of [['2026-03-29','2026-03-30',23],['2026-10-25','2026-10-26',25]]) {
+      assert.equal(app.run(`(fromISODate('${mon}')-fromISODate('${sun}'))/3600000`),hours);
+      assert.equal(app.run(`daysBetween('${sun}','${mon}')`),1);
+      assert.equal(app.run(`addDays('${sun}',1)`),mon);
+      assert.equal(app.run(`weekStart('${mon}')`),mon);
+    }
+  } finally {
+    if (old == null) delete process.env.TZ; else process.env.TZ = old;
+  }
+});
+
+test('partial rounds are lower bounds and never teach a default', () => {
+  const app = loadApp({}, NOW);
+  app.run("for (const n of [3,4,5]) { const d = newSessionDraft(); d.spars = n; d.roundsPartial = true; commitSession(d); }");
+  assert.equal(app.run("sessionSuggestions('class').spars"), null);
+  assert.equal(app.run("trainingSummary(totals(state.sessions))"), '3 sessions · 12+ rounds');
+  assert.equal(app.run("roundText({spars:4, roundsPartial:true})"), '4+ rounds');
+});
+
+test('a stale draft cannot overwrite another window’s edit', () => {
+  const app = loadApp({},NOW);
+  app.run("const a=newSessionDraft(); storeDraft(a); const b=recoveredDraft(); b.notes='Second window'; storeDraft(b)");
+  for (const operation of ['storeDraft(a)','commitSession(a)','forgetDraft(a)']) {
+    assert.throws(()=>app.run(operation), /draft/);
+  }
+  assert.equal(app.run("recoveredDraft().notes"),'Second window');
+  assert.equal(app.run('state.sessions.length'),0);
 });

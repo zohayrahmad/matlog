@@ -21,10 +21,10 @@ export function loadApp(initialStorage = {}, now, failKey) {
       globalThis.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(T); } static now() { return T; } };
     })();`, ctx);
   }
-  for (const f of ['js/data.js', 'js/store.js', 'js/analytics.js']) {
+  for (const f of ['js/data.js', 'js/store.js', 'js/analytics.js', 'js/sessions.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
   }
   // JSON round-trip so results are plain objects from this realm (deepStrictEqual-friendly)
-  const run = code => { const v = vm.runInContext(code, ctx); return v === undefined ? v : JSON.parse(JSON.stringify(v)); };
+  const run = code => { const v = vm.runInContext(code, ctx); return v === undefined || typeof v === 'function' ? v : JSON.parse(JSON.stringify(v)); };
   return { ctx, store, run };
 }

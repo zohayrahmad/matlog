@@ -7,20 +7,26 @@
    ========================================================= */
 function sessionCardHTML(s) {
   const d = new Date(fromISODate(s.date));
-  const type = SESSION_TYPES.find(t => t.id === s.type);
-  const title = s.covered || (s.legacy && s.legacy.taught) || (s.type === 'open' ? 'Open mat' : 'Session');
-  const note = s.workOnNote || s.notes;
+  const type = sessionTypeLabel(s.type);
+  const events = state.taps.filter(t => t.sessionId === s.id);
+  const taps = tapText(s.tapCoverage, events);
+  const title = s.covered || (s.legacy && s.legacy.taught) || type;
+  const note = s.notes || s.workOnNote || s.workedNote;
   return `
     <button class="session" data-act="log-edit" data-id="${s.id}">
       <div class="date-tile"><div class="d">${d.getDate()}</div><div class="w">${d.toLocaleDateString('en-GB', { weekday: 'short' })}</div></div>
       <div style="min-width:0">
         <div class="top">
-          ${s.type !== 'class' ? `<span class="tag type">${escapeHtml(type ? type.label : s.type)}</span>` : ''}
-          <span class="meta">${[s.minutes != null && s.minutes + ' min', s.spars != null && s.spars + ' rounds', disciplineOf(s) === 'unknown' && 'Discipline unconfirmed', disciplineOf(s) === 'gi' && 'Gi'].filter(Boolean).join(' · ')}</span>
-          ${s.feel ? `<span class="feel-mini" title="${FEEL[s.feel].label}">${[1, 2, 3, 4].map(i => `<i class="${i <= s.feel ? 'f' : ''}"></i>`).join('')}</span>` : ''}
+          ${title !== type ? `<span class="tag type">${escapeHtml(type)}</span>` : ''}
+          <span class="meta">${[s.minutes != null && s.minutes + ' min', roundText(s), disciplineOf(s) === 'unknown' && 'Discipline unconfirmed', disciplineOf(s) === 'gi' && 'Gi'].filter(Boolean).join(' · ')}</span>
+          ${s.rollFeel ? `<span class="tag type">${ROLL_FEELS[s.rollFeel]}</span>` : s.feel ? `<span class="feel-mini" title="${FEEL[s.feel].label}">${[1, 2, 3, 4].map(i => `<i class="${i <= s.feel ? 'f' : ''}"></i>`).join('')}</span>` : ''}
         </div>
         <div class="covered">${escapeHtml(title)}</div>
         ${note ? `<div class="note">${escapeHtml(note)}</div>` : ''}
+        ${taps ? `<div class="note">${escapeHtml(taps)}</div>` : ''}
+        ${s.opponents?.length ? `<div class="note">${s.opponents.map(x => escapeHtml(OPPONENTS[x] || beltInfo(x).name)).join(' · ')}</div>` : ''}
+        ${s.worked?.length ? `<div class="note">Worked · ${escapeHtml(s.worked.map(tagLabel).join(', '))}</div>` : ''}
+        ${s.moves?.length ? `<div class="note">${s.moves.map(id => escapeHtml(moveById(id)?.name || id) + (s.liveMoves?.includes(id) ? ' (live)' : '')).join(' · ')}</div>` : ''}
         ${sessionEvidenceLine(s)}
         ${(s.workOn || []).length || s.injury ? `<div class="tags">
           ${(s.workOn || []).map(t => `<span class="tag work">${escapeHtml(tagLabel(t))}</span>`).join('')}
@@ -48,12 +54,12 @@ function sessionEvidenceLine(s) {
 function logListHTML() {
   const q = ui.logSearch.trim().toLowerCase();
   const list = q
-    ? state.sessions.filter(s => [s.covered, s.notes, s.workOnNote, s.injury, ...(s.workOn || []).map(tagLabel), ...(s.moves || []).map(id => moveById(id)?.name)]
+    ? state.sessions.filter(s => [s.date, sessionTypeLabel(s.type), s.covered, s.notes, s.workOnNote, s.injury, s.workedNote, s.rollFeel, ...(s.worked || []).map(tagLabel), ...(s.workOn || []).map(tagLabel), ...(s.moves || []).map(id => moveById(id)?.name)]
         .filter(Boolean).join(' ').toLowerCase().includes(q))
     : state.sessions;
   if (!list.length) {
     return q ? `<div class="empty-state">No sessions match "${escapeHtml(q)}".</div>`
-             : `<div class="empty-state"><div class="big">No sessions yet</div>Tap the + button after training. It takes 30 seconds.</div>`;
+             : `<div class="empty-state"><div class="big">No sessions yet</div>Tap + Log after training. Add only what you remember.</div>`;
   }
   let out = '', month = '';
   list.forEach(s => {
@@ -61,7 +67,7 @@ function logListHTML() {
     if (m !== month) {
       month = m;
       const t = totals(list.filter(x => x.date.startsWith(m)));
-      out += `<div class="month-head">${formatMonthYear(s.date)}<span>${t.count} sessions · ${t.hours.toFixed(1)}h</span></div>`;
+      out += `<div class="month-head">${formatMonthYear(s.date)}<span>${t.count} ${t.count === 1 ? 'session' : 'sessions'}${t.timed ? ' · ' + t.hours.toFixed(1) + 'h' : ''}</span></div>`;
     }
     out += sessionCardHTML(s);
   });
@@ -74,10 +80,10 @@ function renderLog() {
   const month = totals(sessionsBetween(m, addMonths(m, 1)));
   return `
     <h1 class="screen-title">Journey</h1>
-    <p class="screen-sub">${all.count} sessions · ${all.hours.toFixed(0)} hours · ${all.rounds} rounds</p>
+    <p class="screen-sub">${trainingSummary(all)}</p>
     <div class="grid-3" style="margin-bottom:12px">
       <div class="stat"><div class="v">${month.count}</div><div class="l">This month</div></div>
-      <div class="stat"><div class="v">${month.hours.toFixed(1)}<span class="u">h</span></div><div class="l">Mat time</div></div>
+      <div class="stat"><div class="v">${month.timed ? month.hours.toFixed(1) + '<span class="u">h</span>' : '–'}</div><div class="l">Mat time</div></div>
       <div class="stat"><div class="v">${weekStreak()}</div><div class="l">Week streak</div></div>
     </div>
     <div class="card">
@@ -365,6 +371,7 @@ function renderReview() {
   const label = ui.reviewMode === 'week'
     ? `${formatShort(r.from)} – ${formatShort(addDays(r.to, -1))}`
     : formatMonthYear(r.from);
+  const feelings = r.sessions.map(s => s.rollFeel).filter(Boolean);
   const note = (state.reviews[r.key] || {}).note || '';
   const series = weeklySeries(12, ui.reviewMode === 'week' ? r.from : addDays(r.to, -1));
 
@@ -388,9 +395,9 @@ function renderReview() {
 
     <div class="grid-2" style="margin-bottom:12px">
       <div class="stat"><div class="v">${r.cur.count}<span class="u">/ ${r.targetSessions}</span>${deltaHTML(r.cur.count, r.prev.count)}</div><div class="l">Sessions vs target</div></div>
-      <div class="stat"><div class="v">${r.cur.hours.toFixed(1)}<span class="u">h</span>${deltaHTML(r.cur.hours, r.prev.hours, v => v.toFixed(1))}</div><div class="l">Mat time</div></div>
-      <div class="stat"><div class="v">${r.cur.rounds}${deltaHTML(r.cur.rounds, r.prev.rounds)}</div><div class="l">Live rounds</div></div>
-      <div class="stat"><div class="v" style="font-size:20px">${r.cur.avgFeel ? capitalize(feelWord(r.cur.avgFeel)) : '–'}</div><div class="l">How rolls felt</div></div>
+      <div class="stat"><div class="v">${r.cur.timed ? r.cur.hours.toFixed(1) + 'h' : '–'}</div><div class="l">Mat time · ${r.cur.timed}/${r.cur.count} logs</div></div>
+      <div class="stat"><div class="v">${r.cur.counted ? r.cur.rounds + (r.cur.partial ? '+' : '') : '–'}</div><div class="l">Rounds · ${r.cur.counted}/${r.cur.count} logs</div></div>
+      <div class="stat"><div class="v" style="font-size:20px">${feelings.length ? ROLL_FEELS[feelings[0]] : r.cur.avgFeel ? capitalize(feelWord(r.cur.avgFeel)) : '–'}</div><div class="l">${feelings.length ? 'Latest roll feel' : 'Legacy roll feel'}</div></div>
     </div>
 
     <div class="card">
@@ -404,7 +411,7 @@ function renderReview() {
     ${r.tags.length ? `<div class="card" style="margin-top:12px"><div class="card-title">What held you back</div>
       ${hbarsHTML(r.tags.map(([t, n]) => [tagLabel(t), n, `${n} of ${r.cur.count} sessions`]))}</div>` : ''}
 
-    ${r.taps.inCount + r.taps.outCount ? `<div class="card"><div class="card-title">Taps</div>
+    ${r.taps.inCount + r.taps.outCount ? `<div class="card"><div class="card-title">Recorded taps</div><p class="small muted">Counts may be partial.</p>
       <div class="grid-2">
         <div><div class="small muted" style="margin-bottom:6px">Caught me · ${r.taps.inCount}</div>${hbarsHTML(r.taps.caughtBy.map(([k, n]) => [subLabel(k), n]), { cls: 'accent' })}</div>
         <div><div class="small muted" style="margin-bottom:6px">I caught · ${r.taps.outCount}</div>${hbarsHTML(r.taps.caught.map(([k, n]) => [subLabel(k), n]), { cls: 'green' })}</div>

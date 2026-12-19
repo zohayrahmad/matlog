@@ -10,12 +10,23 @@ function totals(sessions) {
   const energy = sessions.filter(s => s.mood).map(s => s.mood);
   return {
     count: sessions.length,
+    timed: sessions.filter(s => s.minutes != null).length,
+    counted: sessions.filter(s => s.spars != null).length,
+    partial: sessions.some(s => s.roundsPartial),
     minutes,
     hours: minutes / 60,
     rounds,
     avgFeel: feel.length ? feel.reduce((a, b) => a + b, 0) / feel.length : null,
     avgEnergy: energy.length ? energy.reduce((a, b) => a + b, 0) / energy.length : null,
   };
+}
+
+function trainingSummary(t) {
+  return [
+    t.count + (t.count === 1 ? ' session' : ' sessions'),
+    t.timed ? t.hours.toFixed(1) + 'h' + (t.timed < t.count ? ' recorded' : '') : '',
+    t.counted ? t.rounds + (t.partial ? '+' : '') + (t.rounds === 1 && !t.partial ? ' round' : ' rounds') + (t.counted < t.count ? ' recorded' : '') : '',
+  ].filter(Boolean).join(' · ');
 }
 
 // [fromIso, toIso) half-open
@@ -76,6 +87,7 @@ function bestWeekStreak() {
 /* ---------- submissions ---------- */
 const SUB_MATCH_ORDER = ['armtri', 'darce', 'rnc', 'heelhook', 'kneebar', 'ankle', 'armbar', 'triangle', 'guillotine', 'kimura', 'americana'];
 function normalizeSub(text) {
+  if (text === 'unnamed') return 'unnamed';
   if (!text) return 'other';
   if (COMMON_SUBS.some(c => c.id === text)) return text;
   for (const id of SUB_MATCH_ORDER) {
@@ -84,7 +96,7 @@ function normalizeSub(text) {
   }
   return 'other';
 }
-function subLabel(id) { return (COMMON_SUBS.find(c => c.id === id) || { label: 'Other' }).label; }
+function subLabel(id) { if (id === 'unnamed') return 'Unnamed'; return (COMMON_SUBS.find(c => c.id === id) || { label: 'Other' }).label; }
 
 function tapSummary(taps) {
   const tally = dir => {
@@ -405,7 +417,7 @@ function buildReview(mode, anchorIso) {
   if (!cur.count) headline = mode === 'week' ? 'No sessions this week.' : 'No sessions this month.';
   else {
     const vs = prev.count ? (cur.count > prev.count ? 'up from' : cur.count < prev.count ? 'down from' : 'level with') + ` ${prev.count}` : 'nothing the period before';
-    headline = `${cur.count} session${cur.count === 1 ? '' : 's'}, ${cur.hours.toFixed(1)} hours, ${cur.rounds} rounds. ${capitalize(vs)}.`;
+    headline = trainingSummary(cur) + '. ' + capitalize(vs) + '.';
   }
 
   // what changed
@@ -527,12 +539,6 @@ function positionalEvidence() {
   return out;
 }
 
-function partnerList() {
-  const m = {};
-  state.sessions.forEach(s => (s.partners || []).forEach(p => { m[p] = (m[p] || 0) + 1; }));
-  return Object.entries(m).sort((a, b) => b[1] - a[1]).map(([p]) => p);
-}
-
 /* =========================================================
    DRILL QUEUE
    ========================================================= */
@@ -603,110 +609,6 @@ function compRecord() {
     c.matches.forEach(m => { r[m.result === 'win' ? 'win' : 'loss']++; if (m.result === 'win' && m.method === 'sub') r.subs++; });
   });
   return r;
-}
-
-/* =========================================================
-   VOICE / QUICK TEXT -> SESSION FIELDS
-   Turns "90 minute class, five rounds, got smashed, caught by a heel hook
-   twice, struggled with guard retention, knee is sore" into chips.
-   ========================================================= */
-const NUM_WORDS = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, a: 1, an: 1, once: 1, twice: 2, thrice: 3 };
-const MOVE_KEYWORDS = [
-  [/knee (cut|slice)/, 'p1'], [/toreando|bull ?fighter/, 'p2'], [/leg drag|long step/, 'p4'], [/body ?lock pass/, 'p8'], [/smash pass/, 'p7'],
-  [/stack pass/, 'p3'], [/over[- ]under/, 'p6'], [/single leg x|\bslx\b/, 'o1'], [/x[- ]guard/, 'o3'], [/50[- \/]?50/, 'o7'], [/de la riva|\bdlr\b/, 'o5'],
-  [/butterfly sweep|hook sweep/, 'g13'], [/hip bump/, 'g2'], [/scissor sweep/, 'g3'], [/pendulum|flower sweep/, 'g4'], [/knee shield/, 'g9'],
-  [/heel ?hook/, 'l5'], [/straight ankle|ankle lock/, 'l1'], [/ashi/, 'l2'], [/toe ?hold/, 'l6'], [/knee ?bar/, 'l7'], [/411|honey ?hole|saddle|inside sankaku/, 'l4'],
-  [/rear naked|\brnc\b/, 'b4'], [/body triangle/, 'b5'], [/back take|take the back/, 'b1'], [/seat ?belt/, 'b3'],
-  [/arm ?drag/, 'st11'], [/single leg(?! x)/, 'st5'], [/double leg/, 'st7'], [/snap ?down|front headlock/, 'st3'], [/sprawl/, 'st12'], [/body ?lock takedown/, 'st8'],
-  [/elbow[- ]knee/, 'e2'], [/\bupa\b|bridge and roll/, 'e1'], [/guillotine/, 'g8'], [/triangle(?! defen)/, 'g6'], [/americana/, 't4'], [/north[- ]south choke/, 't7'],
-  [/darce|d'arce/, 'cm_darce'], [/arm triangle/, 't6'],
-];
-
-function parseCount(str) {
-  const m = str.match(/\b(\d+)\s*(?:x|times)\b|\b(twice|thrice|once)\b|\b(one|two|three|four|five|six)\s+times\b/);
-  if (!m) return 1;
-  return Number(m[1]) || NUM_WORDS[m[2]] || NUM_WORDS[m[3]] || 1;
-}
-
-function parseSessionText(text) {
-  const t = ' ' + text.toLowerCase().replace(/[’']/g, "'") + ' ';
-  const num = '(\\d+|' + Object.keys(NUM_WORDS).join('|') + ')';
-  const toN = v => Number(v) || NUM_WORDS[v] || 0;
-  const patch = {};
-  const found = [];
-
-  // round length first, so "5 minute rounds" doesn't become the session length
-  const rl = t.match(new RegExp(num + '[- ]?min(?:ute)?s?\\s+(?:rounds|rolls)'));
-  if (rl) { patch.sparMins = toN(rl[1]); found.push(`${patch.sparMins}-min rounds`); }
-  const tNoRl = rl ? t.replace(rl[0], ' ') : t;
-
-  if (/hour and a half|one and a half hours|1\.5 ?h/.test(tNoRl)) patch.minutes = 90;
-  else {
-    const h = tNoRl.match(new RegExp(num + '\\s*(?:hours?|hrs?)\\b'));
-    const m = tNoRl.match(/(\d{2,3})[- ]?(?:min|mins|minute|minutes)\b/);
-    if (m) patch.minutes = Number(m[1]);
-    else if (h) patch.minutes = toN(h[1]) * 60;
-    else if (/\ban hour\b|\bhour[- ](long|class|session)\b|^\s*hour\b/.test(tNoRl)) patch.minutes = 60;
-  }
-  if (patch.minutes) found.push(`${patch.minutes} min`);
-
-  const r = tNoRl.match(new RegExp(num + '\\s+(?:rounds|rolls|spars|live rounds)'));
-  if (r) { patch.spars = toN(r[1]); found.push(`${patch.spars} rounds`); }
-
-  if (/open mat/.test(t)) patch.type = 'open';
-  else if (/\bprivate\b/.test(t)) patch.type = 'private';
-  else if (/\b(comp|competition|tournament)\b/.test(t)) patch.type = 'comp';
-  else if (/\bclass\b/.test(t)) patch.type = 'class';
-  if (patch.type) found.push(SESSION_TYPES.find(x => x.id === patch.type).label.toLowerCase());
-
-  if (/smash|crushed|destroyed|cooked|got bodied|rough (day|session)|struggled all/.test(t)) patch.feel = 1;
-  else if (/surviv|held on|hung in/.test(t)) patch.feel = 2;
-  else if (/\beven\b|competitive|back and forth|traded/.test(t)) patch.feel = 3;
-  else if (/dominat|ran (it|through)|controlled|great rolls|felt strong|smashed (people|everyone|them)/.test(t)) patch.feel = 4;
-  if (/smashed (people|everyone|them)/.test(t)) patch.feel = 4;
-  if (patch.feel) found.push(`rolls: ${FEEL[patch.feel].label.toLowerCase()}`);
-
-  if (/exhausted|knackered|gassed|no energy|drained|tired|sluggish/.test(t)) patch.mood = 2;
-  else if (/lots of energy|energetic|felt fresh|felt great|full of energy/.test(t)) patch.mood = 4;
-  if (patch.mood) found.push(`energy ${patch.mood}/5`);
-
-  const clauses = t.split(/[.;!?]|,|\bbut\b|\bthen\b|\band also\b/).map(c => c.trim()).filter(Boolean);
-  const workOn = new Set();
-  const tapsIn = {}, tapsOut = {};
-  const moves = new Set();
-  let covered = '';
-  clauses.forEach(c => {
-    if (/struggl|stuck|couldn't|could not|can't|kept getting|got passed|weak|need to|needs work|work on|trouble|bad at|problem|lost/.test(c)) {
-      inferWorkTags(c).forEach(x => workOn.add(x));
-      if (/gas|cardio|tired|out of breath/.test(c)) workOn.add('cardio');
-      if (/panic|calm|composure|frantic/.test(c)) workOn.add('composure');
-      if (/leg ?lock|heel ?hook|ankle/.test(c) && /defen|got caught|caught by|tapped/.test(c)) workOn.add('leg-locks');
-    }
-    const sub = normalizeSub(c);
-    if (sub !== 'other') {
-      const n = parseCount(c);
-      if (/got (caught|tapped|subbed|submitted|heel hooked|choked|armbarred)|caught (by|in|with)|caught me|tapped me|submitted me|tapped (to|from)|got me|subbed me/.test(c) && !/\bi caught\b/.test(c)) tapsIn[sub] = (tapsIn[sub] || 0) + n;
-      else if (/\bi (caught|tapped|hit|got|finished|submitted|landed)|\b(caught|tapped|finished|submitted) (him|her|them|someone|a guy|people|my partner)|\blanded\b|\bhit (a|an|my|the)\b/.test(c)) tapsOut[sub] = (tapsOut[sub] || 0) + n;
-    }
-    if (/\b(taught|covered|drilled|learned|learnt|worked on|class was|we did|focus was|technique was)\b/.test(c) && !/struggl|need to/.test(c)) {
-      MOVE_KEYWORDS.forEach(([re, id]) => { if (re.test(c) && moveById(id)) moves.add(id); });
-      if (!covered) covered = c.replace(/^.*?\b(taught|covered|drilled|learned|learnt|worked on|class was|we did|focus was|technique was)\b\s*/, '').replace(/^(on|was|about)\s+/, '');
-    }
-  });
-  if (workOn.size) { patch.workOn = [...workOn]; found.push(`work on: ${patch.workOn.map(x => tagLabel(x).toLowerCase()).join(', ')}`); }
-  if (Object.keys(tapsIn).length) { patch.tapsIn = tapsIn; found.push(`caught by ${Object.entries(tapsIn).map(([k, n]) => subLabel(k) + (n > 1 ? ' ×' + n : '')).join(', ')}`); }
-  if (Object.keys(tapsOut).length) { patch.tapsOut = tapsOut; found.push(`you caught ${Object.entries(tapsOut).map(([k, n]) => subLabel(k) + (n > 1 ? ' ×' + n : '')).join(', ')}`); }
-  if (moves.size) { patch.moves = [...moves]; found.push(`${moves.size} move${moves.size > 1 ? 's' : ''} tagged`); }
-  if (covered) patch.covered = capitalize(covered.slice(0, 80));
-
-  const inj = t.match(/\b(knee|shoulder|ribs?|neck|lower back|back|elbow|ankle|wrist|fingers?|toes?|hip|hamstring|groin)\b[^.]{0,25}?\b(hurts?|hurting|sore|tweak|tweaked|pain|injur\w*|niggle|popped|banged)/)
-    || t.match(/\b(hurt|tweaked|injured|banged up|sore)\s+(?:my\s+)?(knee|shoulder|ribs?|neck|lower back|back|elbow|ankle|wrist|fingers?|toes?|hip|hamstring|groin)\b/);
-  if (inj) {
-    const part = /hurt|tweaked|injured|banged|sore/.test(inj[1]) && inj[2] && !/hurt|sore|tweak|pain|injur|niggle|popped|banged/.test(inj[2]) ? inj[2] : inj[1];
-    patch.injury = capitalize(part);
-    found.push(`injury: ${part}`);
-  }
-  return { patch, found };
 }
 
 /* =========================================================

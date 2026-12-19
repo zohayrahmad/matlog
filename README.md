@@ -12,7 +12,9 @@ A personal BJJ training log. It's a static web app with no build step, served by
 After that, updates merged into `main` arrive automatically the next time you open the app online, and your data stays put. It also works offline.
 
 ## What's in it
-- **30-second log.** Tap through session type, length, rounds, how the rolls went and energy. Or tap **Say it** and describe the session: Mat Log fills in length, rounds, taps, what to work on, moves and injuries from your words. Optional extras: who you rolled with (higher, similar or newer, and who won), positional rounds, focus check-ins, a tap tally and notes.
+- **Quick log.** Select a format and log only what you remember. Leave counts blank when unknown. None means no rolls. Partial counts are lower bounds. A suggested time or round count is saved only when tapped. After three known values, the app suggests median minutes and the most common full round count from the last five confirmed no-gi sessions of that format.
+- **Taps and technique updates.** Name an unnamed tap in place to avoid counting it twice. Tagging a technique or marking live use never changes proficiency. An explicit rating saves with the session. Undo on the confirmation reverses the whole save. Deleting the log later removes its taps and detaches its assessment links while keeping intentional ratings.
+- **Drafts.** Close and reopen + Log to resume. Reopen a session in Journey to resume its edits. Drafts are local to this device in `matlog_v1_session_drafts` and stay outside backup files. Restore asks before discarding them.
 - **Blue belt readiness.** A score built from mat time, skill, live performance and consistency, using widely shared standards. Real results from positional rounds and rolls override self-ratings once there's enough data. The legacy assessment includes a checklist and a projected mat-time benchmark. Unassessed moves are excluded from averages.
 - **Drill queue.** 10-minute partner or solo queues built from your weak spots, with a timer that keeps the screen awake.
 - **Competition mode.** A countdown with a prep plan by phase, A-game rehearsal from your game plan, weigh-ins and a match log.
@@ -34,6 +36,7 @@ After that, updates merged into `main` arrive automatically the next time you op
 | `css/app.css` | Design system (dark and light) |
 | `js/data.js` | Curriculum, tags, readiness model constants |
 | `js/store.js` | Storage, migration, date helpers |
+| `js/sessions.js`, `js/logger.js` | Session transactions, drafts, learned defaults and quick log |
 | `js/analytics.js` | Readiness, streaks, reviews, insights (pure functions) |
 | `js/charts.js` | SVG/HTML charts |
 | `js/ui.js`, `js/screens.js` | Screens and sheets |
