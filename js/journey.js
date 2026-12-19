@@ -138,4 +138,3 @@ const JOURNEY_ACTIONS = {
   'log-date': el => openSession(null, el.dataset.date),
   'rank-history': () => { draft = { kind: 'ranks' }; openSheet(rankHistoryHTML()); },
 };
-

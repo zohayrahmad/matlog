@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
 import { loadApp } from './harness.mjs';
 
 const NOW = new Date(2026, 9, 4, 18).getTime();   // Sun 4 Oct 2026, 6pm
@@ -664,4 +665,23 @@ test('timing estimates exclude missing duration and empty history has no pace pr
   assert.equal(run("calcReadiness().projection.avgSessionHours"),null);
   run("state.sessions[1].minutes=90");
   assert.equal(run("calcReadiness().projection.avgSessionHours"),1.5);
+});
+
+test('offline shell and install manifest share relative paths and one asset version', () => {
+  const root = new URL('../', import.meta.url);
+  const read = file => readFileSync(new URL(file, root), 'utf8');
+  const sw = read('sw.js');
+  const version = sw.match(/const CACHE = 'matlog-v(\d+)'/)[1];
+  const core = [...sw.matchAll(/'(\.\/[^']*)'/g)].map(m => m[1]);
+  for (const path of core) assert.ok(existsSync(new URL(path,root)),path);
+  const manifest = JSON.parse(read('manifest.webmanifest'));
+  assert.equal(manifest.start_url,'./');
+  assert.equal(manifest.scope,'./');
+  for (const icon of manifest.icons) assert.ok(core.includes('./' + icon.src),icon.src);
+  const assets = [...read('index.html').matchAll(/(?:src|href)="((?:css|js)\/[^"]+)"/g)].map(m=>m[1]);
+  assert.ok(assets.length);
+  for (const asset of assets) {
+    assert.ok(asset.endsWith('?v=' + version),asset);
+    assert.ok(core.includes('./' + asset),asset);
+  }
 });
