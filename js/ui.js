@@ -107,6 +107,7 @@ function renderScreen(screen = ui.screen) {
   const fn = { home: renderHome, log: renderLog, skills: renderSkills, review: renderReview, progress: renderProgress,
     comps: renderComps, comp: renderComp, report: renderReport }[screen];
   if (fn) $('#screen-' + screen).innerHTML = fn();
+  if(screen==='skills'&&ui.skillsTab==='map')mountCurrentWeb();
 }
 
 function save() { return saveState(); }

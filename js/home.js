@@ -182,7 +182,7 @@ function findingHTML(item) {
     ${move ? homeRow('cue-move', move.name, item.group === 'progress' ? 'Rating history' : 'Related technique',
       `data-id="${escapeHtml(move.id)}" data-pane="${item.group === 'progress' ? 'history' : 'stage'}"`,ICON.skills) : ''}
     ${item.area!=null ? homeRow('area','Review checks',item.title,`data-area="${item.area}" data-key="${item.key}"`):''}
-    ${item.mapPos ? homeRow('map-root','Open Game Map',POSITIONS[item.mapPos],`data-pos="${item.mapPos}"`):''}
+    ${item.mapPos ? homeRow('map-root','Open Move Web',webPositions()[item.mapPos],`data-pos="${item.mapPos}"`):''}
     ${pos ? homeRow('gp-open', pos.label, 'Game plan', `data-id="${pos.id}"`) : ''}
     ${item.compId ? homeRow('coach-comp','Competition details','',`data-id="${escapeHtml(item.compId)}"`, ICON.trophy) : ''}
     <div class="finding-actions">${choices.map(([key,label]) =>

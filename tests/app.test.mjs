@@ -900,3 +900,54 @@ test('rolling context links only eligible logs and remains separate from skills 
   run("state.sessions[1].discipline='gi'");
   assert.equal(run("coachFindings().some(i=>i.id==='rounds/peer')"),false);
 });
+
+test('web membership is distinct across source positions, filters and saved placeholders',()=>{
+  const {run}=coachingApp(0);
+  assert.equal(run("webInventory('Standing').filter(m=>visibleInWeb(m,'mine')).length"),0);
+  run("state=withRating(state,'st5',1)");
+  assert.deepEqual(run("webStats(webInventory('Standing'))"),{rated:1,live:0,reliable:0});
+  assert.equal(run("visibleInWeb(moveById('st5'),'live')"),false);
+  run("state=withRating(state,'st5',4);state.routeBook={edges:[STARTERS[0]]}");
+  assert.equal(run("webStats(webInventory('Standing')).live"),1);
+  assert.equal(run("webGrowth(webInventory('Standing')).length"),1);
+  run("state=withRating(state,'st5',0)");
+  assert.equal(run("visibleInWeb(moveById('st5'),'mine')"),true);
+  assert.equal(run("webStats(webInventory('Standing')).rated"),0);
+  assert.equal(run("webGrowth(webInventory('Standing')).length"),0);
+});
+
+test('web follow-ups require the same landing, survive restore, and never create ratings',()=>{
+  const {run}=coachingApp(0);
+  run("const link=linkedBook(routeBook(),STARTERS[4],STARTERS[1]);state.routeBook=linkedBook(link,STARTERS[4],STARTERS[1]);restoreBackup(prepareBackup(JSON.stringify(state)).data)");
+  assert.equal(run('routeBook().edges.length'),2);
+  assert.equal(run('routeBook().chains.length'),1);
+  assert.equal(run('development().assessed'),0);
+  assert.throws(()=>run('linkedBook(link,STARTERS[0],STARTERS[3])'));
+  assert.equal(run('editedRoutes(link,null,0,true).chains.length'),0);
+  run("state=withRating(state,'g13',3);state.routeBook=editedRoutes(link,null,1,true)");
+  assert.equal(run("moveState('g13')"),3);
+  assert.equal(run("webIncoming('half-top').some(e=>e.id==='g13')"),true);
+});
+
+test('custom web positions round-trip, group-only attachments cannot fabricate transitions',()=>{
+  const {run}=coachingApp(0);
+  run(`state.routeBook={positions:[{id:'pos_a',name:'Test bottom',group:'Guard'}],attached:[{pos:'pos_a',id:'g13'}],edges:[]};
+    state.customMoves=[{id:'cm_new',name:'New',cat:'Escapes',placement:{from:'pos_a',to:'standing'}}];
+    restoreBackup(prepareBackup(JSON.stringify(state)).data)`);
+  assert.equal(run("webInventory(null,'pos_a').length"),2);
+  assert.equal(run("webOptions('pos_a').length"),1);
+  assert.equal(run("webOptions('pos_a')[0].id"),'cm_new');
+  assert.throws(()=>run("state.routeBook.positions=[];validateBackup(state)"));
+});
+
+test('web growth excludes first inventory, subsequent corrections and undone stages',()=>{
+  const {run}=coachingApp(0);
+  run("state=withRating(state,'g13',2);const growth=()=>webGrowth(webInventory('Guard')).length");
+  assert.equal(run('growth()'),0);
+  run("state=withRating(state,'g13',3);state=withRating(state,'g13',4,{correction:true})");
+  assert.equal(run('growth()'),0);
+  run("undoRating(ratingHistory('g13').at(-1))");
+  assert.equal(run('growth()'),1);
+  run("undoRating(ratingHistory('g13').at(-1))");
+  assert.equal(run('growth()'),0);
+});

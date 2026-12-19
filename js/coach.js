@@ -158,7 +158,7 @@ function coachFindings(today = todayISO()) {
   const star=book.favourite;
   if (star && routeGap(star,book.edges)) {
     const gap=routeGap(star,book.edges);
-    add({id:'map/'+star,group:'routes',title:POSITIONS[star],mapPos:star,refs:[star+'/'+gap.goal],
+    add({id:'map/'+star,group:'routes',title:webPositions()[star],mapPos:star,refs:[star+'/'+gap.goal],
       evidence:'No saved route · '+gap.goal,suggestion:gap.repair?'Consider '+routeName(gap.repair)+' from here.':'Explore a follow-up from this position.',weight:59});
   }
   const favourite = GAMEPLAN_POSITIONS.find(p => p.id === prefs.favourite && p.id!==star && !book.edges.some(e=>e.from===p.id));

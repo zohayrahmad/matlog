@@ -76,7 +76,7 @@ function styleHTML() {
   const s=styleProfile();
   return `<section class="analysis-block"><h2>Grappling identity</h2>
     <div class="kicker">Preferred game · ${s.preferred.length} starred</div>
-    ${s.preferred.map(e=>homeRow('map-root',routeName(e),POSITIONS[e.from]+' → '+POSITIONS[e.to],`data-pos="${e.from}"`)).join('')||
+    ${s.preferred.map(e=>homeRow('map-root',routeName(e),webPositions()[e.from]+' → '+webPositions()[e.to],`data-pos="${e.from}"`)).join('')||
       homeRow('map-root','Choose your A-game','Star a saved connection on the map.',`data-pos="${currentPosition()}"`)}
     <div class="kicker">Reported strengths · 90 days</div>
     <details class="ledger"><summary>${s.label} · ${s.logs.length} positive sessions</summary>

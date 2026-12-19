@@ -18,7 +18,7 @@ const ACTIONS = {
   ...HOME_ACTIONS,
   /* navigation */
   tab: el => {
-    if (el.dataset.tab === 'skills') ui.skillsTab = 'map';
+    if (el.dataset.tab === 'skills') { ui.skillsTab = 'map';ui.web=null;ui.webTrail=[]; }
     if (el.dataset.tab === 'review') {ui.trainingReview=false;ui.scroll.review=0;}
     show(el.dataset.tab);
   },
@@ -124,7 +124,8 @@ const ACTIONS = {
     const id = draft.id;
     state.customMoves = state.customMoves.filter(m => m.id !== id);
     delete state.moves[id];
-    if (state.routeBook) state.routeBook.edges=state.routeBook.edges.filter(e=>e.id!==id);
+    if (state.routeBook) state.routeBook=cleanWeb(routeBook(),id);
+    ui.web=null;ui.webTrail=[];
     ui.mapUndo=null;
     Object.values(state.gameplan).forEach(p => { p.moves = (p.moves || []).filter(x => x !== id); });
     if (!save()) return;
@@ -484,7 +485,7 @@ function finishRestore() {
   reviewSaveTimer = null;
   closeSheet();
   applyTheme();
-  ui.spotlight=ui.mapPath=ui.mapUndo=null;ui.scope='core';ui.libPos=ui.libFilter = ui.libStage = 'all';
+  ui.webTrail=[];ui.web=ui.mapUndo=null;ui.webFilter='mine';ui.scope='core';ui.libPos=ui.libFilter = ui.libStage = 'all';
   ui.libSearch = '';
   ui.libraryScroll = 0;
   ui.scroll = {};

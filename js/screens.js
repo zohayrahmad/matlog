@@ -57,8 +57,8 @@ function sessionEvidenceLine(s) {
 function renderSkills() {
   const tab=ui.skillsTab;
   return `<div class="game-heading">
-    <h1 class="screen-title">${tab==='map'?'Game map':tab==='plan'?'My plans':'Library'}</h1>
-    <div class="switcher">${['map','library'].map(v=>`<button data-act="skills-tab" data-v="${v}" aria-pressed="${v===tab}">${capitalize(v)}</button>`).join('')}</div>
+    <h1 class="screen-title">${tab==='map'?'Move web':tab==='plan'?'My plans':'Library'}</h1>
+    <div class="switcher">${['map','library'].map(v=>`<button data-act="skills-tab" data-v="${v}" aria-pressed="${v===tab}" >${v==='map'?'Web':capitalize(v)}</button>`).join('')}</div>
     </div>
     ${tab==='map' ? routeMapHTML() : tab==='plan'?gameplanHTML(): libraryHTML()}`;
 }
@@ -90,7 +90,7 @@ function libListHTML() {
     const positions=TECH.has(m.id)?[...m.from,...m.to]:m.placement?[m.placement.from,m.placement.to]:[];
     if (ui.libPos!=='all' && !positions.includes(ui.libPos)) return false;
     if (ui.libStage !== 'all' && moveState(m.id) !== Number(ui.libStage)) return false;
-    const text = [m.name, m.cat, ...positions.map(p=>POSITIONS[p]), ...(Array.isArray(m.aliases) ? m.aliases : [])].join(' ').toLowerCase();
+    const text = [m.name, m.cat, ...positions.map(p=>webPositions()[p]), ...(Array.isArray(m.aliases) ? m.aliases : [])].join(' ').toLowerCase();
     return words.every(word => text.includes(word));
   });
   const cats = ui.libFilter === 'all' ? libraryCategories() : [ui.libFilter];
@@ -131,7 +131,7 @@ function libraryHTML() {
         <input type="search" data-input="lib-search" value="${escapeHtml(ui.libSearch)}" placeholder="Search techniques" aria-label="Search techniques">
       </label>
       <div class="library-filters">
-        ${filterMenu('libPos','Position',[['all','Position'],...Object.entries(POSITIONS)])}
+        ${filterMenu('libPos','Position',[['all','Position'],...Object.entries(webPositions())])}
         ${filterMenu('libFilter', 'All areas', [['all', 'All areas'], ...libraryCategories().map(c => [c, CATEGORY_SHORT[c] || c])])}
         ${filterMenu('libStage', 'All stages', [['all', 'All stages'], ...STATE_LABELS.map((s,i) => [String(i),s])])}
         <button class="text-action" data-act="custom-new">${ICON.plus} Add move</button>
