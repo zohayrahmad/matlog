@@ -39,7 +39,7 @@ function homeWeekHTML() {
     <div class="week-plot">
       ${days.map(d => `<button data-act="week-day" data-date="${d.date}" ${d.date > today ? 'disabled' : ''}
         aria-label="${formatDate(d.date)} · ${trainingSummary(d)}" ${d.date === today ? 'aria-current="date"' : ''}>
-        <span class="week-track">${d.count ? `<i style="height:${Math.max(12,100*d.minutes/scale)}%" class="${d.timed ? '' : 'untimed'}"></i>` : ''}</span>
+        <span class="week-track">${d.timed ? `<strong class="${d.minutes/scale < .45 ? 'above' : ''}">${d.minutes}m</strong>` : ''}${d.count ? `<i style="height:${Math.max(12,100*d.minutes/scale)}%" class="${d.timed ? '' : 'untimed'}"></i>` : ''}</span>
         ${d.label}</button>`).join('')}
     </div>
     ${week.timed < week.count ? `<div class="small muted">Time recorded for ${week.timed} of ${week.count} sessions</div>` : ''}
@@ -123,6 +123,14 @@ function focusHTML() {
   </section>`;
 }
 
+function contextHTML(findings) {
+  // A pinned topic stays in front without obscuring an imminent event or the week recap.
+  const extra = findings.slice(1).filter(f => /^(comp|recap|volume|recall)\//.test(f.id)).slice(0,2);
+  if (!extra.length) return '';
+  return `<section class="home-block">${extra.map(f => homeRow('finding',f.title,
+    f.compId ? f.evidence + ' · ' + f.suggestion : f.evidence, `data-id="${escapeHtml(f.id)}"`)).join('')}</section>`;
+}
+
 function renderHome() {
   const prefs = homePreferences(), findings = coachFindings();
   const fresh = !state.sessions.length && !getAllMoves().some(m => moveState(m.id));
@@ -132,8 +140,10 @@ function renderHome() {
     recent:recentHTML, focus:focusHTML, tools:toolsHTML,
   };
   const actions = homeActionsHTML(prefs,findings);
+  const context = sections.includes('coach') ? contextHTML(findings) : '';
+  const after = sections.indexOf('progress') > sections.indexOf('coach') ? 'progress' : 'coach';
   return athleteHTML() + (sections[0] !== 'week' ? actions : '') +
-    sections.map((id,i) => content[id]() + (i === 0 && id === 'week' ? actions : '')).join('') +
+    sections.map((id,i) => content[id]() + (id === after ? context : '') + (i === 0 && id === 'week' ? actions : '')).join('') +
     `<button class="text-action customise" data-act="dashboard">${ICON.edit} Customise Home</button>`;
 }
 
@@ -165,6 +175,7 @@ function findingHTML(item) {
   return `<div class="finding">
     <button class="text-action sheet-title" data-act="coach" data-group="${item.group}">${ICON.back} Mat Coach</button>
     ${findingText(item)}
+    ${item.id.startsWith('recall/') ? '<p>Keep this cue if it still helps, or mark it resolved.</p>' : ''}
     ${item.group === 'patterns' ? '<p class="small muted">Based on recorded details only. Untagged sessions and partial tap counts may leave gaps.</p>' : ''}
     ${move ? homeRow('cue-move', move.name, item.group === 'progress' ? 'Rating history' : 'Related technique',
       `data-id="${escapeHtml(move.id)}" data-pane="${item.group === 'progress' ? 'history' : 'stage'}"`,ICON.skills) : ''}
@@ -230,16 +241,19 @@ function savePreferences(home, target = weeklyTarget()) {
   return true;
 }
 
-function showJourney(date = '') {
-  ui.journeyDate = date;
+function showJourney(date = '', period = '') {
+  ui.journeyDate = period ? '' : date;
+  ui.journeyWeek = period === 'week' ? date : '';
   ui.journeyMonth = monthStart(date || todayISO());
-  ui.monthly = false;
+  ui.monthly = period === 'month';
   ui.logSearch = '';
   ui.scroll.log = 0;
   show('log');
+  if (date) $('#logList').scrollIntoView({ block:'nearest' });
 }
 
 const HOME_ACTIONS = {
+  'review-logs': el => showJourney(el.dataset.date, ui.reviewMode),
   'week-day': el => showJourney(el.dataset.date),
   'all-logs': () => showJourney(),
   'training-today': () => {

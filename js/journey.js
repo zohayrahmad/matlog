@@ -17,10 +17,10 @@ function monthDays(month) {
   return { offset: daysBetween(weekStart(start), start), dates };
 }
 
-function journeyResults({ date, month, monthly, search = '' }) {
+function journeyResults({ date, month, monthly, week, search = '' }) {
   const terms = search.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const base = date ? state.sessions.filter(s => s.date === date) :
-    monthly ? sessionsBetween(month, addMonths(month, 1)) : state.sessions;
+    week ? sessionsBetween(week,addDays(week,7)) : monthly ? sessionsBetween(month, addMonths(month, 1)) : state.sessions;
   if (!terms.length) return base;
   const taps = new Map();
   for (const t of state.taps) {
@@ -70,9 +70,10 @@ function journeyMonthHTML(month) {
 function logListHTML() {
   const date = ui.journeyDate;
   const month = ui.journeyMonth || monthStart(todayISO());
-  const rows = journeyResults({ date, month, monthly: ui.monthly, search: ui.logSearch });
-  const filtered = date || ui.monthly || ui.logSearch;
-  let out = `<div class="history-heading"><h2>${date ? ratingDate(date) : ui.logSearch ? 'Search results' : ui.monthly ? formatMonthYear(month) : 'All sessions'}</h2>
+  const week = ui.journeyWeek;
+  const rows = journeyResults({ date, month, week, monthly: ui.monthly, search: ui.logSearch });
+  const filtered = date || week || ui.monthly || ui.logSearch;
+  let out = `<div class="history-heading"><h2>${date ? ratingDate(date) : week ? formatShort(week) + ' – ' + formatShort(addDays(week,6)) : ui.logSearch ? 'Search results' : ui.monthly ? formatMonthYear(month) : 'All sessions'}</h2>
     ${filtered ? '<button class="text-action" data-act="calendar-clear">Clear filters</button>' : ''}</div>`;
   if (!rows.length) {
     out += `<p class="history-empty">${ui.logSearch ? 'No sessions match this search.' : date ? 'No session logged on this date.' : 'No sessions logged here yet.'}</p>`;
@@ -85,7 +86,7 @@ function logListHTML() {
     groups.get(key).push(row);
   }
   for (const [key, sessions] of groups) {
-    if (!date && !ui.monthly) out += `<div class="history-month">${formatMonthYear(key)}<span>${sessions.length}</span></div>`;
+    if (!date && !ui.monthly && !week) out += `<div class="history-month">${formatMonthYear(key)}<span>${sessions.length}</span></div>`;
     out += sessions.map(s => sessionCardHTML(s)).join('');
   }
   return out;
@@ -116,6 +117,7 @@ function rankHistoryHTML() {
 }
 
 function selectCalendar(month, date = '', monthly = false) {
+  ui.journeyWeek = '';
   ui.journeyMonth = monthStart(month);
   ui.journeyDate = date;
   ui.monthly = monthly;

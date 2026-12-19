@@ -50,7 +50,10 @@ function plannedToday(prefs = homePreferences(), today = todayISO()) {
 
 function cueFor(prefs, findings) {
   const chosen = moveById(prefs.cueMove);
-  if (chosen) return { title: chosen.name, moveId: chosen.id, text: 'If it comes up, notice what helps you start the move.' };
+  if (chosen) {
+    const tag = WORK_TAGS.find(t => TAG_MOVES[t.id].includes(chosen.id));
+    return { title: chosen.name, moveId: chosen.id, text: CUES[tag?.id] || 'If it comes up, notice what helps you start the move.' };
+  }
   const priority = prefs.priority;
   const topic = findings.find(f => f.group === 'patterns' && f.moveId && !f.followUp);
   if (!priority && topic) return { title: topic.title, text: topic.suggestion, moveId: topic.moveId };
@@ -77,7 +80,8 @@ function progressEvents() {
 }
 
 function makeDecision(item, status) {
-  return { status, refs: item.refs, title: item.title, date: todayISO() };
+  const title = item.followUp ? homePreferences().decisions[item.id]?.title : item.title;
+  return { status, refs:item.refs, title, date:todayISO() };
 }
 
 function coachFindings(today = todayISO()) {
@@ -95,7 +99,7 @@ function coachFindings(today = todayISO()) {
     if (decision?.status === 'resolved') {
       if (!fresh || item.group !== 'patterns') return;
       item.followUp = true;
-      item.title = 'Reopen ' + item.title + '?';
+      item.title = 'Reopen ' + (decision.title || item.title) + '?';
       item.suggestion = 'You marked this resolved. It appeared in another log. Reopen it if it matters again.';
     }
     item.pinned = decision?.status === 'pinned';
@@ -106,7 +110,7 @@ function coachFindings(today = todayISO()) {
   const within60 = recent.filter(s => daysBetween(s.date, today) < 60);
   for (const tag of WORK_TAGS) {
     // Old free-text migrations inferred tags. Do not present those as confirmed.
-    const logs = within60.filter(s => (!s.legacy || s.confirmedStruggles) && s.workOn.includes(tag.id));
+    const logs = within60.filter(s => confirmedTags(s).includes(tag.id));
     const id = 'difficulty/' + tag.id;
     if (!logs.length || (logs.length < 3 && prefs.decisions[id]?.status !== 'resolved')) continue;
     add({ id, group:'patterns', tag:tag.id, title:tag.label, logs,
@@ -127,7 +131,7 @@ function coachFindings(today = todayISO()) {
     if (!logs.length || (logs.length < 2 && prefs.decisions[id]?.status !== 'resolved')) continue;
     add({ id, group:'patterns', tag:'sub-defence', title:sub.label + ' defence', logs,
       evidence: `Recorded against you in ${logs.length} of ${recent.length} recent sessions · ${evidenceDates(logs)}`,
-      suggestion: 'Ask your coach which early warning sign to watch for. The entry was not recorded.',
+      suggestion: 'Ask your coach which early warning sign to watch for before the finish.',
       moveId:sub.defence, weight:80 + logs.length });
   }
 
@@ -149,7 +153,7 @@ function coachFindings(today = todayISO()) {
       suggestion:'Choose one option you like from here and save it to your game plan.', weight:58 });
   }
 
-  const comp = upcomingComp();
+  const comp = upcomingComp(today);
   if (comp && daysBetween(today,comp.date) >= 0 && daysBetween(today,comp.date) <= 7) {
     const pin = route ? favourite : GAMEPLAN_POSITIONS.find(p => state.gameplan[p.id]?.moves?.some(moveById));
     const move = pin && state.gameplan[pin.id].moves.map(moveById).find(Boolean);
@@ -183,13 +187,14 @@ function coachFindings(today = todayISO()) {
 
   const last = confirmed[0];
   if (last && last.date !== today) {
-    const note = confirmed.find(s => s.notes || s.workOnNote || s.workedNote);
-    const source = note || confirmed.find(s => s.moves.some(moveById));
+    const source = confirmed.find(s => (s.notes || s.workOnNote || s.workedNote || s.moves.some(moveById)) &&
+      !['resolved','irrelevant','dismissed'].includes(prefs.decisions['recall/' + s.id]?.status));
     if (source) {
+      const note = source.notes || source.workOnNote || source.workedNote;
       const move = source.moves.map(moveById).find(Boolean);
       add({ id:'recall/' + source.id, group:'practice', title:note ? 'From your notes' : move.name, logs:[source],
         evidence:ratingDate(source.date) + ' · ' + sessionTypeLabel(source.type),
-        suggestion:note ? (source.notes || source.workOnNote || source.workedNote) : 'Revisit the last technique you tagged.',
+        suggestion:note ? '“' + note + '”' : 'Revisit the last technique you tagged.',
         moveId:move?.id, weight:daysBetween(last.date,today) >= 8 ? 78 : 40 });
     }
   }

@@ -884,3 +884,23 @@ button, input, select, summary, .text-action { touch-action: manipulation; }
 .home-row > svg:first-child { width: 20px; height: 20px; }
 .home-row > svg:first-child:not([fill]) { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 .sheet-actions .btn:only-child { grid-column: 1 / -1; }
+
+.week-track { position: relative; }
+.week-track strong { position: absolute; z-index: 1; inset: auto 0 4px; font-size: .65rem; line-height: 1.3; color: white; font-weight: 620; }
+.week-track strong.above { top: 4px; bottom: auto; color: var(--ink-2); }
+.finding-evidence { text-wrap: balance; }
+.comp-hero.static { box-shadow: none; overflow-wrap: anywhere; }
+.prep summary { min-height: 48px; cursor: pointer; font-weight: 580; padding-block: 12px; }
+.prep .task { min-height: 44px; }
+#screen-review .screen-title { margin-bottom: 6px; }
+#screen-review .belt-progress { margin: 0 0 20px; }
+.period-stats { display: grid; grid-template-columns: repeat(3,1fr); padding: 8px 0 4px; }
+.period-stats div { display: flex; flex-direction: column; font-size: .8rem; color: var(--ink-2); }
+.period-stats b { color: var(--ink); font-size: 1.85rem; font-weight: 620; letter-spacing: -.045em; line-height: 1.3; }
+.period-stats small { font-size: 1.125rem; color: var(--ink-3); font-weight: 510; }
+.period-caption { margin: 6px 0; font-size: .8rem; color: var(--ink-2); }
+#screen-review .home-block { border-top: 1px solid var(--line); padding-top: 10px; margin-bottom: 24px; }
+#screen-review .chart .bar:not(.cur) { opacity: .7; }
+#screen-review .chart .axis-label { font-size: 11px; }
+#screen-review .section-head { align-items: center; }
+#screen-review .card, .report { overflow-wrap: anywhere; }

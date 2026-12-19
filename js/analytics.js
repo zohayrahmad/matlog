@@ -42,8 +42,9 @@ function weeklySeries(nWeeks, endIso = todayISO()) {
   const out = [];
   for (let i = nWeeks - 1; i >= 0; i--) {
     const from = addDays(thisWeek, -7 * i);
-    const t = totals(sessionsBetween(from, addDays(from, 7)));
-    out.push({ week: from, sessions: t.count, minutes: t.minutes, rounds: t.rounds });
+    const logs = sessionsBetween(from, addDays(from, 7)).filter(s => disciplineOf(s) === 'nogi' && s.date <= todayISO());
+    const t = totals(logs);
+    out.push({ week: from, sessions: t.count, minutes: t.minutes, timed:t.timed, rounds: t.rounds });
   }
   return out;
 }
@@ -117,9 +118,16 @@ function tapSummary(taps) {
 }
 
 /* ---------- tags, moves, focus ---------- */
-function tagCounts(sessions) {
-  const m = {};
-  sessions.forEach(s => (s.workOn || []).forEach(t => { m[t] = (m[t] || 0) + 1; }));
+// Never treat a tag inferred during an old text migration as an athlete selection.
+function confirmedTags(s) {
+  if (!s.legacy || s.confirmedStruggles === true) return s.workOn || [];
+  const selected = Array.isArray(s.confirmedStruggles) ? s.confirmedStruggles : [];
+  return s.workOn.filter(tag => selected.includes(tag));
+}
+
+function tagCounts(sessions, read = s => s.workOn || []) {
+  const m = Object.create(null);
+  sessions.forEach(s => new Set(read(s)).forEach(t => { m[t] = (m[t] || 0) + 1; }));
   return Object.entries(m).sort((a, b) => b[1] - a[1]);
 }
 function tagLabel(id) { return (WORK_TAGS.find(t => t.id === id) || { label: id }).label; }
@@ -161,7 +169,7 @@ function focusStats(f) {
 
 // Weakest core move for a tag: what to drill next.
 function drillForTag(tag) {
-  const ids = TAG_MOVES[tag] || [];
+  const ids = Object.hasOwn(TAG_MOVES,tag) ? TAG_MOVES[tag] : [];
   const cands = ids.map(id => moveById(id)).filter(Boolean);
   if (!cands.length) return null;
   return cands.sort((a, b) => moveState(a.id) - moveState(b.id))[0];
@@ -281,15 +289,15 @@ function calcReadiness() {
   const hoursLeft = Math.max(0, R.hoursTarget - all.hours);
   const last8from = addDays(weekStart(today), -7 * 7);
   const recentHoursPerWeek = totals(sessions.filter(s => s.date >= last8from && s.date <= today)).hours / (7 + (daysBetween(weekStart(today), today) + 1) / 7);
-  const avgSessionHours = sessions.length ? totals(sessions.slice(0, 10)).hours / Math.min(10, sessions.length) : 1.25;
+  const sample = totals(sessions.slice(0,10));
+  const avgSessionHours = sample.timed ? sample.hours / sample.timed : null;
   const projectAt = perWeekHours => perWeekHours > 0 ? addDays(today, Math.ceil((hoursLeft / perWeekHours) * 7)) : null;
   const projection = {
     hoursLeft,
     recentHoursPerWeek,
-    avgSessionHours,
+    avgSessionHours, sample,
     atRecent: projectAt(recentHoursPerWeek),
     atTarget: projectAt(state.goals.perWeek * avgSessionHours),
-    atRamp: projectAt(Math.max(state.goals.rampTo || 3, state.goals.perWeek) * avgSessionHours),
   };
 
   const escapePlans = ['mount-bottom', 'side-bottom', 'back-bottom'].filter(id => (state.gameplan[id]?.moves || []).length).length;
@@ -303,7 +311,7 @@ function calcReadiness() {
     assessed: domains.reduce((n, d) => n + d.assessed, 0),
     pillars: Object.entries(R.pillars).map(([k, p]) => ({ id: k, ...p, score: scores[k] })),
     domains, checklist, projection,
-    hours: all.hours, rounds: all.rounds, sessions: all.count,
+    all, hours: all.hours, rounds: all.rounds, sessions: all.count,
     perWeek12, avgFeel, ratedCount: rated.length, monthsAtBelt, unratedCore, rolls, rollScore, feelScore,
   };
 }
@@ -336,8 +344,12 @@ function buildReview(mode, anchorIso) {
   const cur = totals(sessions);
   const prev = totals(prevSessions);
   const taps = tapSummary(tapsBetween(b.from, b.to));
-  const tags = tagCounts(sessions);
-  const prevTags = Object.fromEntries(tagCounts(prevSessions));
+  const confirmed = sessions.filter(s => disciplineOf(s) === 'nogi');
+  const eligible = confirmed.filter(s => !s.legacy || s.confirmedStruggles);
+  const tags = tagCounts(eligible, confirmedTags);
+  const prevConfirmed = prevSessions.filter(s => disciplineOf(s) === 'nogi');
+  const comparable = b.to <= todayISO() && daysBetween(b.from,b.to) === daysBetween(b.prevFrom,b.from)
+    && confirmed.length >= 4 && prevConfirmed.length >= 4;
   const targetSessions = mode === 'week' && (b.from === weekStart(todayISO()) ||
     (validDate(state.goals.targetSince) && state.goals.targetSince <= b.from)) ? weeklyTarget() : 0;
 
@@ -351,23 +363,18 @@ function buildReview(mode, anchorIso) {
   const injuries = sessions.filter(s => s.injury).map(s => ({ date: s.date, what: s.injury }));
   const notes = sessions.filter(s => s.notes).map(s => ({ date: s.date, text: s.notes }));
 
-  const headline = cur.count ? trainingSummary(cur) : 'No sessions this ' + mode + '.';
-  const changes = [];
-  const confirmed = sessions.filter(s => disciplineOf(s) === 'nogi' && (!s.legacy || s.confirmedStruggles));
-  tagCounts(confirmed).slice(0, 2).forEach(([tag, n]) => {
-    changes.push({ tone:'info', text:`<strong>${escapeHtml(tagLabel(tag))}</strong> flagged in ${n} of ${confirmed.length} eligible logs (${cur.count} total).` });
-  });
   const plan = ['Save one detail from class that you want to remember.'];
-  const topic = tagCounts(confirmed)[0]?.[0];
+  const topic = tags[0]?.[0];
   if (topic && Object.hasOwn(CUES, topic)) plan.push(CUES[topic]);
   else if (focus.length) plan.push(`Revisit your focus on ${escapeHtml(focus[0].f.theme)}.`);
   else plan.push('Review a technique with your coach and update its stage.');
 
   return {
     mode, ...b, key: periodKey(mode, b.from),
-    sessions, cur, prev, taps, tags, prevTags, targetSessions,
+    sessions, cur, prev, taps, tags, targetSessions, eligible: eligible.length,
+    confirmed:totals(confirmed), previous:comparable ? totals(prevConfirmed) : null,
     movesWorked: Object.entries(movesWorked).sort((a, c) => c[1] - a[1]),
-    focus, injuries, notes, headline, changes, plan,
+    focus, injuries, notes, plan,
     rolls: rollStats(sessions), positional: positionalStats(sessions),
     drills: state.drillLog.filter(d => d.date >= b.from && d.date < b.to).length,
   };
@@ -453,7 +460,8 @@ function positionalEvidence() {
    DRILL QUEUE
    ========================================================= */
 function drillQueue(mode = 'partner') {
-  const recentTags = tagCounts(state.sessions.slice(0, 8)).map(([t]) => t);
+  const recent = state.sessions.filter(s => disciplineOf(s) === 'nogi' && (!s.legacy || s.confirmedStruggles)).slice(0, 8);
+  const recentTags = tagCounts(recent,confirmedTags).map(([t]) => t);
   const items = [];
   const seen = new Set();
   const add = it => { if (!seen.has(it.id) && items.length < 5) { seen.add(it.id); items.push(it); } };
@@ -472,7 +480,7 @@ function drillQueue(mode = 'partner') {
   const focus = state.focus[0];
   recentTags.slice(0, 2).forEach(t => {
     const m = drillForTag(t);
-    if (m) add({ id: 'mv-' + m.id, name: m.name, dose: '10 reps each side, then 1 min flow', secs: 180, moves: [m.id], why: `${tagLabel(t)} keeps coming up` });
+    if (m) add({ id: 'mv-' + m.id, name: m.name, dose: '10 reps each side, then 1 min flow', secs: 180, moves: [m.id], why: `Tagged · ${tagLabel(t)}` });
   });
   const caught = tapSummary(state.taps.filter(t => t.date && daysBetween(t.date, todayISO()) <= 60)).caughtBy[0];
   if (caught) {
@@ -485,12 +493,12 @@ function drillQueue(mode = 'partner') {
   add({ id: 'pos-' + startPos.id, name: `Positional: start in ${startPos.label.toLowerCase()}`, dose: '2 × 2 min, reset on escape', secs: 240, moves: [],
     why: weakPos ? `${Math.round(pos[weakPos.id].rate * 100)}% success there recently` : 'Escapes are the blue-belt priority' });
   const fading = fadingMoves(1)[0];
-  if (fading) add({ id: 'mv-' + fading.move.id, name: fading.move.name, dose: '5 reps each side', secs: 90, moves: [fading.move.id], why: `Not worked in ${fading.days} days` });
+  if (fading) add({ id: 'mv-' + fading.move.id, name: fading.move.name, dose: '5 reps each side', secs: 90, moves: [fading.move.id], why: `Last tagged ${fading.days} days ago` });
   if (focus && items.length < 5) add({ id: 'focus', name: focus.theme, dose: 'Set it up 5 times with light resistance', secs: 120, moves: [], why: 'Your #1 focus' });
   if (items.length < 3) {
     const weakest = domainScores().filter(d => d.pct != null).sort((a, b) => a.pct - b.pct)[0];
     const m = weakest && weakest.weakest[0] && weakest.weakest[0].move;
-    if (m) add({ id: 'mv-' + m.id, name: m.name, dose: '10 reps each side', secs: 150, moves: [m.id], why: `Weakest area: ${weakest.label.toLowerCase()}` });
+    if (m) add({ id: 'mv-' + m.id, name: m.name, dose: '10 reps each side', secs: 150, moves: [m.id], why: `Review · ${weakest.label.toLowerCase()}` });
   }
   return items;
 }
@@ -503,8 +511,7 @@ function drillDaysThisWeek() {
 /* =========================================================
    COMPETITIONS
    ========================================================= */
-function upcomingComp() {
-  const today = todayISO();
+function upcomingComp(today = todayISO()) {
   return state.comps.filter(c => c.date >= today).sort((a, b) => a.date.localeCompare(b.date))[0] || null;
 }
 function compPhase(comp) {
@@ -529,12 +536,12 @@ function reportData() {
   const all = totals(state.sessions);
   const first = state.sessions[state.sessions.length - 1];
   const months = first ? Math.max(1, daysBetween(first.date, todayISO()) / 30.44) : 0;
-  const recent = state.sessions.slice(0, 12);
+  const recent = state.sessions.filter(s => disciplineOf(s) === 'nogi' && (!s.legacy || s.confirmedStruggles)).slice(0, 12);
   return {
     r, all, months,
     since: first ? first.date : null,
     perWeek12: r.perWeek12,
-    topWork: tagCounts(recent).slice(0, 4),
+    sampleSize: recent.length, topWork: tagCounts(recent,confirmedTags).slice(0, 4),
     taps: tapSummary(state.taps.filter(t => t.date && daysBetween(t.date, todayISO()) <= 120)),
     rolls: rollStats(recentSessions(90)),
     positional: positionalStats(recentSessions(120)),

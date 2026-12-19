@@ -622,3 +622,46 @@ test('consistency needs four known complete weeks and volume discloses its basel
   assert.match(run("coachFindings().find(i=>i.id.startsWith('consistent/')).evidence"), /1 · 1 · 1 · 1/);
   assert.match(run("coachFindings().find(i=>i.id.startsWith('volume/')).evidence"), /4 full weeks \(4 logs\)/);
 });
+
+test('period comparisons need equal complete windows with at least four confirmed sessions each', () => {
+  const {run} = coachingApp(0);
+  run(`state.sessions = [0,1,2,3,7,8,9,10,14,15,16,17].map(i=>({
+    id:'week'+i, date:addDays(todayISO(),-i), discipline:'nogi', workOn:[], moves:[]
+  }))`);
+  assert.equal(run("buildReview('week',todayISO()).previous"),null);
+  assert.equal(run("buildReview('week','2026-09-27').previous.count"),4);
+  assert.equal(run("journeyResults({week:'2026-09-21'}).length"),4);
+  run("state.sessions[8].discipline='unknown'");
+  assert.equal(run("buildReview('week','2026-09-27').previous"),null);
+  assert.equal(run("weeklySeries(3)[0].sessions"),3);
+  assert.equal(run("buildReview('week','2026-09-20').cur.count"),4);
+  assert.equal(run("buildReview('week','2026-09-20').confirmed.count"),3);
+});
+
+test('editing one inferred tag cannot confirm every legacy suggestion', () => {
+  const {run} = coachingApp(3);
+  run(`state.sessions[0].legacy={stuck:'half guard'};
+    const edit=newSessionDraft('class_0');edit.workOn.push('standup');commitSession(edit)`);
+  assert.deepEqual(run("confirmedTags(state.sessions[0])"), ['standup']);
+  assert.deepEqual(run("state.sessions[0].workOn"), ['half-guard','standup']);
+  assert.equal(run("coachFindings().some(f=>f.id==='difficulty/half-guard')"),false);
+});
+
+test('preferences and evidence decisions survive replacement and repeated export', () => {
+  const {run} = coachingApp();
+  run(`const item = coachFindings().find(i=>i.id==='difficulty/half-guard');
+    state.settings.home = {days:[6],skipDate:todayISO(),decisions:{[item.id]:makeDecision(item,'resolved')}};
+    const raw=JSON.stringify(state);
+    restoreBackup(prepareBackup(raw).data)`);
+  assert.equal(run("plannedToday()"),false);
+  assert.equal(run("JSON.stringify(state)===raw"),true);
+  assert.equal(run("coachFindings().some(f=>f.id===item.id)"),false);
+  assert.equal(run("plannedToday(homePreferences(), '2026-10-11')"),true);
+});
+
+test('timing estimates exclude missing duration and empty history has no pace projection', () => {
+  const {run} = coachingApp(3);
+  assert.equal(run("calcReadiness().projection.avgSessionHours"),null);
+  run("state.sessions[1].minutes=90");
+  assert.equal(run("calcReadiness().projection.avgSessionHours"),1.5);
+});

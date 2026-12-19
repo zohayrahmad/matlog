@@ -228,7 +228,7 @@ function gameplanHTML() {
     ${groups.map(([g, list]) => `
       <div class="gp-group">${g}</div>
       ${list.map(p => {
-        const plan = state.gameplan[p.id] || { moves: [], note: '' };
+        const plan = { moves: [], note: '', ...state.gameplan[p.id] };
         return `
           <button class="gp-pos" data-act="gp-open" data-id="${p.id}">
             <div class="head"><div><div class="name">${p.label}</div><div class="role">${p.role}</div></div><span class="chev">${ICON.chev}</span></div>
@@ -318,14 +318,14 @@ function renderReview() {
   const label = ui.reviewMode === 'week'
     ? `${formatShort(r.from)} – ${formatShort(addDays(r.to, -1))}`
     : formatMonthYear(r.from);
-  const feelings = r.sessions.map(s => s.rollFeel).filter(Boolean);
+  const feelings = r.sessions.filter(s => disciplineOf(s) === 'nogi' && s.rollFeel);
+  const current = r.confirmed;
   const note = (state.reviews[r.key] || {}).note || '';
-  const series = weeklySeries(12, ui.reviewMode === 'week' ? r.from : addDays(r.to, -1));
+  const series = weeklySeries(12, isCurrent ? todayISO() : addDays(r.to, -1));
 
   return `
     <h1 class="screen-title">Performance</h1>
-    <p class="screen-sub">Review your training by week or month.</p>
-    <button class="text-action" data-act="go" data-to="progress">Legacy assessment ${ICON.chev}</button>
+    ${homeProgressHTML()}
     <div class="seg" style="margin-bottom:12px">
       <button class="${ui.reviewMode === 'week' ? 'on' : ''}" data-act="review-mode" data-v="week">Week</button>
       <button class="${ui.reviewMode === 'month' ? 'on' : ''}" data-act="review-mode" data-v="month">Month</button>
@@ -336,28 +336,26 @@ function renderReview() {
       <button class="icon-btn" data-act="review-step" data-d="1" aria-label="Next" ${isCurrent ? 'disabled style="opacity:.3"' : ''}>${ICON.next}</button>
     </div>
 
-    <div class="card" style="background:linear-gradient(135deg, var(--accent-soft), var(--blue-soft)); border-color:transparent">
-      <div style="font-family:var(--display); font-size:20px; font-weight:700; letter-spacing:-0.02em; line-height:1.3">${r.headline}</div>
+    <div class="period-stats">
+      <div><b>${current.count}${r.targetSessions ? `<small> / ${r.targetSessions}</small>` : ''}</b>Sessions</div>
+      <div><b>${current.timed ? current.hours.toFixed(1) + 'h' : '–'}</b>Mat time</div>
+      <div><b>${current.counted ? current.rounds + (current.partial ? '+' : '') : '–'}</b>Rounds</div>
     </div>
+    <p class="period-caption">No-gi${current.count < r.cur.count ? ` · ${current.count} of ${r.cur.count} logs confirmed` : ''}
+      ${current.count ? ` · Time in ${current.timed}/${current.count} · Rounds in ${current.counted}/${current.count}` : ''}
+    </p>
+    ${feelings.length ? `<p class="period-caption">Latest roll feel · ${ROLL_FEELS[feelings[0].rollFeel]} on ${formatShort(feelings[0].date)} · ${feelings.length}/${current.count} rated</p>` : ''}
+    ${r.previous ? `<p class="period-caption">Previous ${ui.reviewMode} · ${r.previous.count} of ${r.prev.count} logs confirmed no-gi</p>` : ''}
+    <section class="home-block">
+      <div class="home-title"><h2>Sessions per week</h2><span>No-gi · 12 weeks</span></div>
+      ${series.some(s=>s.sessions) ? weekBarsSVG(series) : '<p class="period-caption">No confirmed sessions in these weeks.</p>'}
+    </section>
 
-    <div class="grid-2" style="margin-bottom:12px">
-      <div class="stat"><div class="v">${r.cur.count}${r.targetSessions ? `<span class="u">/ ${r.targetSessions}</span>` : ''}</div><div class="l">Sessions${r.targetSessions ? ' vs target' : ''}</div></div>
-      <div class="stat"><div class="v">${r.cur.timed ? r.cur.hours.toFixed(1) + 'h' : '–'}</div><div class="l">Mat time · ${r.cur.timed}/${r.cur.count} logs</div></div>
-      <div class="stat"><div class="v">${r.cur.counted ? r.cur.rounds + (r.cur.partial ? '+' : '') : '–'}</div><div class="l">Rounds · ${r.cur.counted}/${r.cur.count} logs</div></div>
-      <div class="stat"><div class="v" style="font-size:20px">${feelings.length ? ROLL_FEELS[feelings[0]] : r.cur.avgFeel ? capitalize(feelWord(r.cur.avgFeel)) : '–'}</div><div class="l">${feelings.length ? 'Latest roll feel' : 'Legacy roll feel'}</div></div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">Sessions per week</div>
-      ${weekBarsSVG(series, state.goals.perWeek)}
-    </div>
-
-    ${r.changes.length ? `<div class="section-head"><h2>Recorded struggles</h2></div>
-      ${r.changes.map(c => `<div class="insight tone-${c.tone}"><span class="ic">${c.tone === 'good' ? '↑' : c.tone === 'warn' ? '!' : 'i'}</span><div>${c.text}</div></div>`).join('')}` : ''}
-
-    ${r.tags.length ? `<div class="card" style="margin-top:12px"><div class="card-title">Session tags · including legacy suggestions</div>
-      ${hbarsHTML(r.tags.map(([t, n]) => [tagLabel(t), n, `${n} of ${r.cur.count} sessions`]))}</div>` : ''}
-
+    ${r.tags.length ? `<div class="card"><div class="card-title">Struggles · ${r.eligible} eligible logs</div>
+      ${hbarsHTML(r.tags.map(([t,n]) => [tagLabel(t), n, `${n} of ${r.eligible} eligible logs`]), {max:r.eligible})}</div>` : ''}
+    ${r.cur.count ? `<div class="section-head"><h2>Training details</h2>
+      <button class="text-action" data-act="review-logs" data-date="${r.from}">All logs · ${r.cur.count} ${ICON.chev}</button></div>` : ''}
+    ${current.count < r.cur.count ? `<p class="period-caption">${trainingSummary(r.cur)} including historical records</p>` : ''}
     ${r.taps.inCount + r.taps.outCount ? `<div class="card"><div class="card-title">Recorded taps</div><p class="small muted">Counts may be partial.</p>
       <div class="grid-2">
         <div><div class="small muted" style="margin-bottom:6px">Caught me · ${r.taps.inCount}</div>${hbarsHTML(r.taps.caughtBy.map(([k, n]) => [subLabel(k), n]), { cls: 'accent' })}</div>
@@ -392,14 +390,14 @@ function renderReview() {
    ========================================================= */
 function pillarDetail(p, r) {
   switch (p.id) {
-    case 'time': return `${r.hours.toFixed(0)}h of ~${READINESS.hoursTarget}h, ${r.rounds} of ~${READINESS.roundsTarget} live rounds`;
+    case 'time': return `Time recorded in ${r.all.timed}/${r.sessions} logs · Rounds in ${r.all.counted}/${r.sessions}`;
     case 'skill': return `${r.assessed} rated out of ${READINESS.domains.reduce((a, d) => a + d.moves.length, 0)} blue-belt core moves`;
     case 'live': {
       const n = Object.values(r.rolls).reduce((a, x) => a + x.n, 0);
       const parts = [];
       if (n) parts.push(`${n} logged round${n > 1 ? 's' : ''} by level${n < 6 ? ' (6+ needed)' : ''}`);
       if (r.ratedCount) parts.push(`rolls felt ${feelWord(r.avgFeel)} (${r.ratedCount} rated${r.ratedCount < 3 ? ', 3+ needed' : ''})`);
-      return parts.length ? capitalize(parts.join(' · ')) + '.' : 'Log who you rolled with, or rate how rolls went. Until then the other pillars carry the weight.';
+      return parts.length ? capitalize(parts.join(' · ')) + '.' : 'No historical roll results. Overall feel in quick logs is recorded separately.';
     }
     case 'consistency': return `${r.perWeek12.toFixed(1)} sessions/week over the last 12 weeks (2+ is the norm)`;
   }
@@ -412,7 +410,7 @@ function liveEvidenceHTML(r) {
   const rollRows = ROLL_LEVELS.filter(l => r.rolls[l.id].n);
   if (!posRows.length && !rollRows.length) {
     return `<div class="section-head"><h2>Live evidence</h2></div>
-      <div class="card small muted">Log <b>who you rolled with</b> and <b>positional rounds</b> (both optional, in the log sheet) and real results start replacing self-ratings here.</div>`;
+      <div class="card small muted">No historical positional or partner-level results in this period. Quick logs keep the overall feel separate from partner groups.</div>`;
   }
   return `<div class="section-head"><h2>Live evidence</h2></div>
     ${rollRows.length ? `<div class="card"><div class="card-title">Rolls by level · last 90 days</div>
@@ -442,8 +440,8 @@ function renderProgress() {
 
   return `
     <div class="back-row">
-      <button class="icon-btn" data-act="go" data-to="review" aria-label="Back">${ICON.back}</button>
-      <span class="eyebrow">Legacy assessment</span>
+      <button class="icon-btn" data-act="back" data-to="review" aria-label="Back">${ICON.back}</button>
+      <span class="eyebrow">Blue belt progress</span>
     </div>
     ${heroCard(r, { link: false })}
 
@@ -460,20 +458,20 @@ function renderProgress() {
       <div class="small muted">Actual rank: ${beltInfo().name}${state.stripes ? `, ${state.stripes} stripe${state.stripes > 1 ? 's' : ''}` : ''}. ${(r.monthsAtBelt).toFixed(0)} months at this belt. Promotion is always your coach's call. The legacy score includes sessions with unconfirmed discipline. Scores from different assessment methods cannot be compared.</div>
     </div>
 
-    <div class="card">
+    ${pr.sample.timed ? `<div class="card">
       <div class="card-title">Mat-time benchmark (${READINESS.hoursTarget}h)</div>
       <div class="small" style="line-height:1.6">
-        <div class="row between"><span>At your last 8 weeks' pace (${pr.recentHoursPerWeek.toFixed(1)}h/wk)</span><b>${pr.hoursLeft <= 0 ? 'Reached' : pr.atRecent ? formatMonthYear(pr.atRecent) : 'Not moving'}</b></div>
+        <div class="row between"><span>At your last 8 weeks' pace (${pr.recentHoursPerWeek.toFixed(1)}h/wk)</span><b>${pr.hoursLeft <= 0 ? 'Reached' : pr.atRecent ? formatMonthYear(pr.atRecent) : '–'}</b></div>
         ${weeklyTarget() ? `<div class="row between"><span>At ${weeklyTarget()}×/week</span><b>${pr.hoursLeft <= 0 ? 'Reached' : pr.atTarget ? formatMonthYear(pr.atTarget) : '–'}</b></div>` : ''}
       </div>
-      <div class="small muted" style="margin-top:8px">${pr.hoursLeft.toFixed(0)} hours to go at ~${(pr.avgSessionHours * 60).toFixed(0)} min a session.</div>
-    </div>
+      <div class="small muted" style="margin-top:8px">${pr.hoursLeft.toFixed(0)} hours to go at ~${(pr.avgSessionHours * 60).toFixed(0)} min a session (${pr.sample.timed}/${pr.sample.count} recent logs timed).</div>
+    </div>` : ''}
 
     <div class="section-head"><h2>Blue belt checklist</h2><span class="small muted">${met}/${r.checklist.length}</span></div>
     <div class="card">
       ${r.checklist.map(c => `
         <div class="check"><span class="ic s${c.status}">${c.status === 2 ? '✓' : c.status === 1 ? '~' : ''}</span><span>${c.label}${c.evidence ? `<br><span class="small muted">${escapeHtml(c.evidence)}</span>` : ''}</span><span class="grp">${c.group}</span></div>`).join('')}
-      <div class="small muted" style="margin-top:10px">✓ met · ~ getting there. Positional rounds and roll results override self-ratings once there's enough data.</div>
+      <div class="small muted" style="margin-top:10px">✓ met · ~ developing. Historical positional results and roll records contribute where available.</div>
     </div>
 
     <div class="section-head"><h2>Skill areas</h2></div>
@@ -524,7 +522,7 @@ function settingsSheetHTML() {
     <p class="sheet-sub">Rank, weekly goal, look and your data.</p>
 
     <div class="grid-2">
-      <label class="field"><div class="lbl">Name <span class="opt">for reports</span></div><input type="text" data-bind="name" value="${escapeHtml(d.name)}" placeholder="Your name"></label>
+      <label class="field"><div class="lbl">Name <span class="opt">optional</span></div><input type="text" data-bind="name" value="${escapeHtml(d.name)}" placeholder="Your name"></label>
       <label class="field"><div class="lbl">Gym <span class="opt">optional</span></div><input type="text" data-bind="gym" value="${escapeHtml(d.gym)}" placeholder="Academy"></label>
     </div>
     <div class="field"><div class="lbl">Belt</div>

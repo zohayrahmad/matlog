@@ -66,7 +66,7 @@ function show(screen, fromBack = false) {
   ui.scroll[ui.screen] = window.scrollY;
   if (ui.screen === 'skills' && $('#screen-skills.active #libList')) ui.libraryScroll = window.scrollY;
   const plan = ui.skillsTab === 'plan';
-  const route = { screen, plan };
+  const route = { screen, plan, backTo:ui.screen };
   if (!fromBack && !closingSheet) {
     if (!history.state?.screen) history.replaceState(route, '');
     else if (history.state.screen !== screen || history.state.plan !== plan) history.pushState(route, '');
@@ -89,7 +89,7 @@ window.addEventListener('popstate', e => {
   if (startupError) return;
   if (closingSheet) {
     closingSheet = false;
-    if (ui.screen !== e.state?.screen) history.pushState({ screen: ui.screen, plan: ui.skillsTab === 'plan' }, '');
+    if (ui.screen !== e.state?.screen) history.pushState({ screen: ui.screen, plan: ui.skillsTab === 'plan', backTo:e.state?.screen }, '');
     return;
   }
   if ($('#sheetBg').classList.contains('open')) {
@@ -195,7 +195,7 @@ function heroCard(r, { link = true } = {}) {
         </div>
       </div>
       <div class="hero-foot">
-        <span>${r.hours.toFixed(0)}h on the mat · ${r.sessions} sessions</span>
+        <span>${trainingSummary(r.all)}</span>
         ${link ? '<span>Details ›</span>' : ''}
       </div>
     </${link ? 'button' : 'div'}>`;

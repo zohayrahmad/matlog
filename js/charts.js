@@ -18,10 +18,10 @@ function ringSVG(pct, { size = 112, stroke = 11, color = '#fff', track = 'rgba(2
     </svg>`;
 }
 
-// Sessions per week as columns, with the weekly target as a reference line.
-function weekBarsSVG(series, target) {
+// Confirmed no-gi sessions by Monday week.
+function weekBarsSVG(series) {
   const W = 340, H = 140, padL = 22, padB = 20, padT = 14;
-  const max = Math.max(target + 1, ...series.map(s => s.sessions));
+  const max = Math.max(3, ...series.map(s => s.sessions));
   const plotW = W - padL, plotH = H - padB - padT;
   const slot = plotW / series.length;
   const bw = Math.min(18, slot - 6);
@@ -29,7 +29,7 @@ function weekBarsSVG(series, target) {
   const ticks = [];
   for (let v = 0; v <= max; v += max > 5 ? 2 : 1) ticks.push(v);
 
-  let out = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sessions per week, last ${series.length} weeks">`;
+  let out = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Sessions per week, from ${ratingDate(series[0].week)} · ${series.map(s => s.sessions).join(', ')}">`;
   ticks.forEach(v => {
     out += `<line class="grid" x1="${padL}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/>`;
     out += `<text class="axis-label" x="${padL - 6}" y="${y(v) + 3}" text-anchor="end">${v}</text>`;
@@ -38,19 +38,17 @@ function weekBarsSVG(series, target) {
     const x = padL + i * slot + (slot - bw) / 2;
     const h = (s.sessions / max) * plotH;
     const cur = i === series.length - 1;
-    const tip = `w/c ${formatShort(s.week)}: ${s.sessions} session${s.sessions === 1 ? '' : 's'}, ${(s.minutes / 60).toFixed(1)}h`;
+    const tip = `w/c ${formatShort(s.week)}: ${s.sessions} session${s.sessions === 1 ? '' : 's'}${s.timed ? ', ' + s.minutes + ' min recorded' : ''}`;
     if (h > 0) {
       const r = Math.min(4, h);
       const top = y(s.sessions);
-      out += `<path class="bar ${s.sessions < target ? 'dim' : ''} ${cur ? 'cur' : ''}" d="M${x},${top + h} L${x},${top + r} Q${x},${top} ${x + r},${top} L${x + bw - r},${top} Q${x + bw},${top} ${x + bw},${top + r} L${x + bw},${top + h} Z"/>`;
+      out += `<path class="bar ${cur ? 'cur' : ''}" d="M${x},${top + h} L${x},${top + r} Q${x},${top} ${x + r},${top} L${x + bw - r},${top} Q${x + bw},${top} ${x + bw},${top + r} L${x + bw},${top + h} Z"/>`;
     }
     out += `<rect class="hit" x="${padL + i * slot}" y="${padT}" width="${slot}" height="${plotH + padB}" data-tip="${escapeHtml(tip)}"/>`;
     if (i % 3 === series.length % 3 || cur) {
       out += `<text class="axis-label" x="${x + bw / 2}" y="${H - 5}" text-anchor="middle">${s.week === weekStart(todayISO()) ? 'Now' : formatShort(s.week)}</text>`;
     }
   });
-  if (target) out += `<line class="target" x1="${padL}" x2="${W}" y1="${y(target)}" y2="${y(target)}"/>`;
-  if (target) out += `<text class="target-label" x="${W}" y="${y(target) - 4}" text-anchor="end">target ${target}/wk</text>`;
   return out + '</svg>';
 }
 
@@ -91,7 +89,7 @@ function hbarsHTML(rows, { max, cls = '' } = {}) {
   const m = max || Math.max(...rows.map(r => r[1]));
   return rows.map(([label, n, tip]) => `
     <div class="hbar" ${tip ? `data-tip="${escapeHtml(tip)}"` : ''}>
-      <span>${label}</span><span class="val">${n}</span>
+      <span>${escapeHtml(label)}</span><span class="val">${n}</span>
       ${meterHTML(n / m, cls)}
     </div>`).join('');
 }

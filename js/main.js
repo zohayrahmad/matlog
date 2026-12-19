@@ -20,6 +20,7 @@ const ACTIONS = {
     show(el.dataset.tab);
   },
   go: el => show(el.dataset.to),
+  back: el => history.state?.backTo ? history.back() : show(el.dataset.to),
   'sheet-close': () => closeSheet(),
 
   /* session */
@@ -182,7 +183,7 @@ const ACTIONS = {
     draft = {
       kind: 'settings', belt: state.belt, stripes: state.stripes, name: state.profile.name, gym: state.profile.gym,
       since: toISODate(state.beltStartedAt), started: toISODate(state.startedAt),
-      perWeek: state.goals.perWeek, rampTo: state.goals.rampTo, theme: state.settings.theme,
+      perWeek: weeklyTarget(), theme: state.settings.theme,
     };
     openSheet(settingsSheetHTML());
   },
@@ -200,8 +201,8 @@ const ACTIONS = {
     if (rankChanged) state.promotions.push({ date: d.belt !== state.belt && d.since ? d.since : todayISO(), belt: d.belt, stripes: d.stripes });
     state.belt = d.belt;
     state.stripes = d.stripes;
-    if (d.since) state.beltStartedAt = fromISODate(d.since);
-    if (d.started) state.startedAt = fromISODate(d.started);
+    if (d.since && d.since !== toISODate(state.beltStartedAt)) state.beltStartedAt = fromISODate(d.since);
+    if (d.started && d.started !== toISODate(state.startedAt)) state.startedAt = fromISODate(d.started);
     state.goals = withTarget(d.perWeek);
     state.settings.theme = d.theme;
     state.profile.name = (d.name || '').trim();
@@ -267,6 +268,7 @@ const ACTIONS = {
   },
   'comp-task': el => {
     const c = state.comps.find(x => x.id === ui.compId);
+    ui.prepOpen = c.id;
     c.done[el.dataset.k] = !c.done[el.dataset.k];
     haptic(); if (!save()) return; renderScreen();
   },
@@ -287,9 +289,8 @@ const ACTIONS = {
   'match-save': () => {
     const c = state.comps.find(x => x.id === ui.compId);
     const d = draft;
-    const m = { result: d.result, method: d.method, sub: d.method === 'sub' ? d.sub : null, score: d.score.trim(), opponent: d.opponent.trim(), notes: d.notes.trim() };
+    const m = { ...(c.matches[d.i] || {}), result: d.result, method: d.method, sub: d.method === 'sub' ? d.sub : null, score: d.score.trim(), opponent: d.opponent.trim(), notes: d.notes.trim() };
     if (d.i != null) c.matches[d.i] = { ...c.matches[d.i], ...m }; else c.matches.push(m);
-    // a submission in competition is a tap too
     if (!save()) return; closeSheet(); toast('Match saved'); renderScreen();
   },
   'match-delete': () => {
@@ -463,13 +464,14 @@ function finishRestore() {
   catch (err) { alert(err instanceof BackupError ? err.message : STORAGE_HELP); return; }
   localStorage.removeItem(LOG_DRAFTS);
   clearTimeout(reviewSaveTimer);
+  reviewSaveTimer = null;
   closeSheet();
   applyTheme();
   ui.libFilter = ui.libStage = 'all';
   ui.libSearch = '';
   ui.libraryScroll = 0;
   ui.scroll = {};
-  ui.journeyMonth = ui.journeyDate = ui.logSearch = '';
+  ui.journeyMonth = ui.journeyDate = ui.journeyWeek = ui.logSearch = '';
   ui.monthly = false;
   show('home');
   toast('Backup restored');
@@ -526,6 +528,13 @@ document.addEventListener('pointerover', e => {
 });
 
 let reviewSaveTimer;
+function flushReviewNote() {
+  if (!reviewSaveTimer) return;
+  clearTimeout(reviewSaveTimer);
+  reviewSaveTimer = null;
+  save();
+}
+window.addEventListener('pagehide', flushReviewNote);
 document.addEventListener('input', e => {
   const el = e.target;
   if (el.hasAttribute('data-calendar-month') && /^\d{4}-\d{2}$/.test(el.value) && validDate(el.value + '-01')) {
@@ -550,7 +559,7 @@ document.addEventListener('input', e => {
     case 'review-note':
       state.reviews[el.dataset.key] = { ...(state.reviews[el.dataset.key] || {}), note: el.value, updatedAt: Date.now() };
       clearTimeout(reviewSaveTimer);
-      reviewSaveTimer = setTimeout(save, 400);
+      reviewSaveTimer = setTimeout(flushReviewNote, 400);
       break;
   }
 });
@@ -580,6 +589,7 @@ else {
 
 // Re-render when the app comes back to the foreground (dates, streaks move on).
 document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushReviewNote();
   if (!startupError && document.visibilityState === 'visible' && !$('#sheetBg').classList.contains('open')) renderScreen();
 });
 
