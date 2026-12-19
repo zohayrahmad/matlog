@@ -285,11 +285,11 @@ function gpSheetHTML() {
 function focusSheetHTML() {
   return `
     <h2 class="sheet-title">${draft.id ? 'Edit focus' : 'New focus'}</h2>
-    <p class="sheet-sub">One specific thing to hunt for in live rounds. You'll mark tried/worked each time you log.</p>
+    <p class="sheet-sub">A reminder for when the position comes up.</p>
     <label class="field"><div class="lbl">Focus</div><input type="text" data-bind="theme" value="${escapeHtml(draft.theme)}" placeholder="e.g. Elbow-knee escape from mount"></label>
-    <label class="field"><div class="lbl">What success looks like <span class="opt">optional</span></div><textarea data-bind="success" placeholder="e.g. Escape mount twice a session against people my size">${escapeHtml(draft.success)}</textarea></label>
+    <label class="field"><div class="lbl">What success looks like <span class="opt">optional</span></div><textarea data-bind="success" placeholder="e.g. Make space for my knee before turning">${escapeHtml(draft.success)}</textarea></label>
     <div class="field"><div class="lbl">Ideas</div><div class="chips">
-      ${nextSessionPlan().filter(p => p.kind !== 'Hunt' && p.kind !== 'Start').map(p => chip(escapeHtml(p.text), false, `data-act="d-set" data-k="theme" data-v="${escapeHtml(p.text)}"`)).join('') || '<span class="small muted">Log a few sessions and suggestions appear here.</span>'}
+      ${coachFindings().filter(f => f.group === 'patterns' && !f.followUp).map(f => ({text:f.suggestion})).map(p => chip(escapeHtml(p.text), false, `data-act="d-set" data-k="theme" data-v="${escapeHtml(p.text)}"`)).join('') || '<span class="small muted">Log a few sessions and suggestions appear here.</span>'}
     </div></div>
     <div class="sheet-actions">
       <button type="button" class="btn ghost" data-act="sheet-close">Cancel</button>
@@ -301,13 +301,6 @@ function focusSheetHTML() {
 /* =========================================================
    REVIEW
    ========================================================= */
-function deltaHTML(cur, prev, fmt = v => v) {
-  if (prev == null || cur == null) return '';
-  const d = cur - prev;
-  if (Math.abs(d) < 0.05) return '<span class="delta">=</span>';
-  return `<span class="delta ${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}</span>`;
-}
-
 function reviewEvidenceHTML(r) {
   const rl = ROLL_LEVELS.filter(l => r.rolls[l.id].n);
   const ps = POSITIONAL.filter(p => r.positional[p.id]);
@@ -348,7 +341,7 @@ function renderReview() {
     </div>
 
     <div class="grid-2" style="margin-bottom:12px">
-      <div class="stat"><div class="v">${r.cur.count}<span class="u">/ ${r.targetSessions}</span>${deltaHTML(r.cur.count, r.prev.count)}</div><div class="l">Sessions vs target</div></div>
+      <div class="stat"><div class="v">${r.cur.count}${r.targetSessions ? `<span class="u">/ ${r.targetSessions}</span>` : ''}</div><div class="l">Sessions${r.targetSessions ? ' vs target' : ''}</div></div>
       <div class="stat"><div class="v">${r.cur.timed ? r.cur.hours.toFixed(1) + 'h' : '–'}</div><div class="l">Mat time · ${r.cur.timed}/${r.cur.count} logs</div></div>
       <div class="stat"><div class="v">${r.cur.counted ? r.cur.rounds + (r.cur.partial ? '+' : '') : '–'}</div><div class="l">Rounds · ${r.cur.counted}/${r.cur.count} logs</div></div>
       <div class="stat"><div class="v" style="font-size:20px">${feelings.length ? ROLL_FEELS[feelings[0]] : r.cur.avgFeel ? capitalize(feelWord(r.cur.avgFeel)) : '–'}</div><div class="l">${feelings.length ? 'Latest roll feel' : 'Legacy roll feel'}</div></div>
@@ -359,10 +352,10 @@ function renderReview() {
       ${weekBarsSVG(series, state.goals.perWeek)}
     </div>
 
-    ${r.changes.length ? `<div class="section-head"><h2>What changed</h2></div>
+    ${r.changes.length ? `<div class="section-head"><h2>Recorded struggles</h2></div>
       ${r.changes.map(c => `<div class="insight tone-${c.tone}"><span class="ic">${c.tone === 'good' ? '↑' : c.tone === 'warn' ? '!' : 'i'}</span><div>${c.text}</div></div>`).join('')}` : ''}
 
-    ${r.tags.length ? `<div class="card" style="margin-top:12px"><div class="card-title">What held you back</div>
+    ${r.tags.length ? `<div class="card" style="margin-top:12px"><div class="card-title">Session tags · including legacy suggestions</div>
       ${hbarsHTML(r.tags.map(([t, n]) => [tagLabel(t), n, `${n} of ${r.cur.count} sessions`]))}</div>` : ''}
 
     ${r.taps.inCount + r.taps.outCount ? `<div class="card"><div class="card-title">Recorded taps</div><p class="small muted">Counts may be partial.</p>
@@ -383,7 +376,7 @@ function renderReview() {
       ${r.injuries.map(i => `<div class="small" style="padding:4px 0"><span class="tag inj">${escapeHtml(i.what)}</span> <span class="muted">${formatShort(i.date)}</span></div>`).join('')}
       ${r.notes.map(n => `<div class="small" style="padding:4px 0"><span class="muted">${formatShort(n.date)}</span> ${escapeHtml(n.text)}</div>`).join('')}</div>` : ''}
 
-    <div class="section-head"><h2>Plan for next week</h2></div>
+    <div class="section-head"><h2>Ideas for next time</h2></div>
     <div class="card">
       ${r.plan.map((p, i) => `<div class="plan-item"><span class="plan-kind k-${['hunt', 'fix', 'defend', 'revisit'][i % 4]}">${i + 1}</span><div class="plan-text" style="font-weight:500">${p}</div></div>`).join('')}
       <label class="field" style="margin:14px 0 0">
@@ -471,10 +464,9 @@ function renderProgress() {
       <div class="card-title">Mat-time benchmark (${READINESS.hoursTarget}h)</div>
       <div class="small" style="line-height:1.6">
         <div class="row between"><span>At your last 8 weeks' pace (${pr.recentHoursPerWeek.toFixed(1)}h/wk)</span><b>${pr.hoursLeft <= 0 ? 'Reached' : pr.atRecent ? formatMonthYear(pr.atRecent) : 'Not moving'}</b></div>
-        <div class="row between"><span>At ${state.goals.perWeek}×/week</span><b>${pr.hoursLeft <= 0 ? 'Reached' : pr.atTarget ? formatMonthYear(pr.atTarget) : '–'}</b></div>
-        ${state.goals.rampTo > state.goals.perWeek ? `<div class="row between"><span>At ${state.goals.rampTo}×/week</span><b>${pr.hoursLeft <= 0 ? 'Reached' : pr.atRamp ? formatMonthYear(pr.atRamp) : '–'}</b></div>` : ''}
+        ${weeklyTarget() ? `<div class="row between"><span>At ${weeklyTarget()}×/week</span><b>${pr.hoursLeft <= 0 ? 'Reached' : pr.atTarget ? formatMonthYear(pr.atTarget) : '–'}</b></div>` : ''}
       </div>
-      <div class="small muted" style="margin-top:8px">${pr.hoursLeft.toFixed(0)} hours to go at ~${(pr.avgSessionHours * 60).toFixed(0)} min a session. Hours are the slow part; skills move faster when you train with intent.</div>
+      <div class="small muted" style="margin-top:8px">${pr.hoursLeft.toFixed(0)} hours to go at ~${(pr.avgSessionHours * 60).toFixed(0)} min a session.</div>
     </div>
 
     <div class="section-head"><h2>Blue belt checklist</h2><span class="small muted">${met}/${r.checklist.length}</span></div>
@@ -546,13 +538,8 @@ function settingsSheetHTML() {
       <label class="field"><div class="lbl">Started BJJ</div><input type="date" data-bind="started" value="${d.started}"></label>
     </div>
 
-    <div class="field"><div class="lbl">Weekly target</div>
-      <div class="inline-fields">
-        <div class="stepper"><button type="button" data-act="d-step" data-k="perWeek" data-d="-1" data-min="1">−</button><span class="val">${d.perWeek}</span><button type="button" data-act="d-step" data-k="perWeek" data-d="1" data-max="7">+</button></div>
-        <span class="small muted">now, ramping to</span>
-        <div class="stepper"><button type="button" data-act="d-step" data-k="rampTo" data-d="-1" data-min="1">−</button><span class="val">${d.rampTo}</span><button type="button" data-act="d-step" data-k="rampTo" data-d="1" data-max="7">+</button></div>
-      </div>
-      <div class="small muted" style="margin-top:6px">After 4 weeks in a row at your target, Mat Log will suggest ramping up.</div>
+    <div class="field"><div class="lbl">Weekly target <span class="opt">optional</span></div>
+      ${targetStepper(d.perWeek)}
     </div>
 
     <div class="field"><div class="lbl">Appearance</div>

@@ -533,3 +533,92 @@ test('Journey searches date, tap, tag, technique and archived text together', ()
   assert.equal(app.run("journeyResults({search:'2026-09 rnc sweeps test escape review'}).length"),1);
   assert.equal(app.run("journeyResults({search:'kimura'}).length"),0);
 });
+
+function coachingApp(n = 6) {
+  const sessions = Array.from({length:n}, (_,i) => ({
+    id:'class_' + i, discipline:'nogi', date:'2026-09-' + (30-i), workOn:i < 3 ? ['half-guard'] : [],
+  }));
+  return boot({schemaVersion:5, moves:{}, sessions});
+}
+
+test('coach uses distinct eligible logs, excludes inferred struggles, and recomputes on edits and restore', () => {
+  const {run} = coachingApp(7);
+  const find = "coachFindings().find(f => f.id === 'difficulty/half-guard')";
+  assert.equal(run(find).logs.length, 3);
+  assert.match(run(find).evidence, /3 of 6/);
+  run("const orig = JSON.stringify(state); state.sessions[6].workOn=['half-guard']; state.sessions[0].workOn=[]");
+  assert.equal(run(find), undefined);
+  run("restoreBackup(JSON.parse(orig)); state.sessions[0].legacy={stuck:'half guard'}");
+  assert.equal(run(find), undefined);
+  run("state.sessions[0].confirmedStruggles=true; state.sessions[1].discipline='unknown'");
+  assert.equal(run(find), undefined);
+  run("state.sessions[1].discipline='gi'");
+  assert.equal(run(find), undefined);
+  run("restoreBackup(JSON.parse(orig)); state.sessions[2].date='2026-07-01'");
+  assert.equal(run(find), undefined);
+  run("restoreBackup(JSON.parse(orig)); state=withoutSession('class_1')");
+  assert.equal(run(find), undefined);
+});
+
+test('one class cannot trigger a repeated submission, and unattributed or unnamed taps do not qualify', () => {
+  const {run} = coachingApp();
+  run(`state.taps = ['class_0','class_0','class_0',null].map(sessionId=>({sessionId,dir:'in',sub:'armbar'}));
+    for (const sessionId of ['class_0','class_1']) state.taps.push({sessionId,dir:'in',sub:'unnamed'}, {sessionId,dir:'out',sub:'rnc'})`);
+  const taps = "coachFindings().filter(i=>i.id.startsWith('tap/'))";
+  assert.deepEqual(run(taps), []);
+  run("state.taps.push({sessionId:'class_1',dir:'in',sub:'arm bar'});state.settings.home={priority:'sub-defence'}");
+  assert.equal(run(taps)[0].logs.length, 2);
+  assert.equal(run('coachFindings()[0].moveId'), 'd2');
+});
+
+test('dismissal needs new evidence, resolution asks before reopening and irrelevance persists', () => {
+  const {run} = coachingApp();
+  run(`const id='difficulty/half-guard', find=()=>coachFindings().find(i=>i.id===id);
+    const decisions = {}; state.settings.home={decisions};
+    decisions[id]=makeDecision(find(),'dismissed')`);
+  assert.equal(run('find()'), undefined);
+  run("state.sessions[3].workOn=['half-guard']; decisions[id]=makeDecision(find(),'resolved')");
+  assert.equal(run('find()'), undefined);
+  run("state.sessions[4].workOn=['half-guard']");
+  assert.equal(run('find().followUp'), true);
+  assert.equal(run('decisions[id].status'), 'resolved');
+  run("decisions[id]=makeDecision(find(),'irrelevant');state.sessions[5].workOn=['half-guard']");
+  assert.equal(run('find()'), undefined);
+});
+
+test('coach counts genuine stage changes only while current', () => {
+  const {run} = coachingApp(0);
+  run("const changes=()=>coachFindings().filter(f=>f.group==='progress'); state=withRating(state,'e1',2)");
+  assert.deepEqual(run("changes()"), []);
+  run("state=withRating(state,'e1',3)");
+  assert.match(run("changes()[0].evidence"), /Drilling → In rolls/);
+  run("state=withRating(state,'e1',4,{correction:true})");
+  assert.deepEqual(run("changes()"), []);
+  run("state=withRating(state,'e1',0);state=withRating(state,'e1',4)");
+  assert.deepEqual(run("changes()"), []);
+});
+
+test('dashboard ordering, explicit schedule, optional targets, favourite routes and cue selection', () => {
+  const {run} = coachingApp(0);
+  assert.equal(run('weeklyTarget() || weekStreak() || bestWeekStreak() || plannedToday()'), false);
+  assert.equal(run('withTarget(2).targetSince'), '2026-10-05');
+  run(`state.settings.home={order:['focus','focus','junk'],hidden:['tools'],pinned:['recent'],days:[6],favourite:'standing',cueMove:'st5'}`);
+  assert.deepEqual(run('visibleSections(homePreferences())'), ['recent','focus','week','coach','progress']);
+  assert.equal(run("plannedToday()"), true);
+  assert.equal(run("plannedToday(homePreferences(),'2026-10-05')"), false);
+  assert.equal(run("cueFor(homePreferences(),coachFindings()).moveId"), 'st5');
+  assert.equal(run("coachFindings()[0].posId"), 'standing');
+  run("state.gameplan.standing={moves:['st5']}; state.comps.push({id:'meet',date:'2026-10-09',name:'Open'})");
+  assert.deepEqual(run("coachFindings().map(i=>i.id)"), ['comp/meet']);
+  assert.equal(run("coachFindings()[0].posId"), 'standing');
+});
+
+test('consistency needs four known complete weeks and volume discloses its baseline', () => {
+  const {run} = coachingApp(0);
+  run(`state.goals.perWeek=1;
+    state.sessions=[0,1,2,3,7,14,21,28].map(i=>({id:'log_'+i,date:addDays(todayISO(),-i),discipline:'nogi',workOn:[],moves:[]}))`);
+  assert.equal(run("coachFindings().some(i=>i.id.startsWith('consistent/'))"), false);
+  run("state.goals.targetSince='2026-08-31'");
+  assert.match(run("coachFindings().find(i=>i.id.startsWith('consistent/')).evidence"), /1 · 1 · 1 · 1/);
+  assert.match(run("coachFindings().find(i=>i.id.startsWith('volume/')).evidence"), /4 full weeks \(4 logs\)/);
+});

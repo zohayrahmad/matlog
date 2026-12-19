@@ -21,7 +21,7 @@ export function loadApp(initialStorage = {}, now, failKey) {
       globalThis.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(T); } static now() { return T; } };
     })();`, ctx);
   }
-  for (const f of ['js/data.js', 'js/store.js', 'js/analytics.js', 'js/sessions.js', 'js/journey.js']) {
+  for (const f of ['js/data.js', 'js/store.js', 'js/analytics.js', 'js/sessions.js', 'js/journey.js', 'js/coach.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
   }
   // JSON round-trip so results are plain objects from this realm (deepStrictEqual-friendly)

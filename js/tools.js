@@ -15,45 +15,14 @@ function releaseWakeLock() {
 /* ---------- Home tools row ---------- */
 function toolsHTML() {
   const comp = upcomingComp();
-  const dq = drillQueue('partner');
-  const days = drillDaysThisWeek();
-  return `
-    <div class="tools">
-      <button class="tool" data-act="drills-open">
-        <span class="tool-ic t-blue">${ICON.play}</span>
-        <span class="tool-t">Drill queue</span>
-        <span class="tool-s">${dq.length} drills · ~${Math.round(dq.reduce((a, d) => a + d.secs, 0) / 60)} min${days ? ` · ${days} this wk` : ''}</span>
-      </button>
-      <button class="tool" data-act="go" data-to="comps">
-        <span class="tool-ic t-accent">${ICON.trophy}</span>
-        <span class="tool-t">Competition</span>
-        <span class="tool-s">${comp ? `${escapeHtml(comp.name)} in ${daysBetween(todayISO(), comp.date)}d` : 'Plan & log comps'}</span>
-      </button>
-      <button class="tool" data-act="go" data-to="report">
-        <span class="tool-ic t-green">${ICON.doc}</span>
-        <span class="tool-t">Coach report</span>
-        <span class="tool-s">One page to share</span>
-      </button>
-    </div>`;
+  return `<section class="home-block"><div class="home-title"><h2>Training tools</h2></div>
+    ${homeRow('drills-open', 'Drill queue', '', '', ICON.play)}
+    ${homeRow('go', 'Competitions', comp ? comp.name + ' · ' + ratingDate(comp.date) : '', 'data-to="comps"', ICON.trophy)}
+    ${homeRow('go', 'Coach report', '', 'data-to="report"', ICON.doc)}
+  </section>`;
 }
 
-function compHomeCard() {
-  const c = upcomingComp();
-  if (!c) return '';
-  const { days, phase, idx } = compPhase(c);
-  const next = phase.tasks.find((t, i) => !c.done[`${idx}:${i}`]);
-  return `
-    <button class="comp-hero" data-act="comp-open" data-id="${c.id}">
-      <div><div class="eyebrow">Competition · ${phase.label}</div>
-      <div class="comp-name">${escapeHtml(c.name)}</div>
-      <div class="small" style="opacity:.85">${next ? escapeHtml(next) : 'Phase checklist done'}</div></div>
-      <div class="comp-count"><b>${days}</b><span>day${days === 1 ? '' : 's'}</span></div>
-    </button>`;
-}
-
-/* =========================================================
-   DRILL QUEUE SHEET
-   ========================================================= */
+/* ---------- drill queue ---------- */
 function openDrills(mode) {
   const m = mode || (state.sessions[0] && state.sessions[0].date === todayISO() ? 'solo' : 'partner');
   draft = { kind: 'drills', mode: m, items: drillQueue(m), done: {}, active: null, left: 0, timerId: null };

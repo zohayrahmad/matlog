@@ -58,7 +58,7 @@ function defaultState() {
     comps: [],
     drillLog: [],
     profile: { name: '', gym: '' },
-    goals: { perWeek: 2, rampTo: 3, rampDismissedAt: null },
+    goals: { perWeek: 0, rampTo: 3, rampDismissedAt: null },
     settings: { theme: 'auto' },
     seen: { newMovesV3: false },
     filter: 'all',
@@ -191,6 +191,7 @@ function migrate(input) {
   const version = validateBackup(input);
   const original = JSON.parse(JSON.stringify(input));
   const base = defaultState();
+  if (version < 5) base.goals.perWeek = 2; // historic default
   const d = { ...base, ...original, beltStartedAt: original.beltStartedAt ?? original.startedAt ?? base.beltStartedAt };
   for (const k of ['settings', 'goals', 'profile', 'seen']) d[k] = { ...base[k], ...original[k] };
   // Old review arrays can contain retired records. Keep them by index

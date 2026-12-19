@@ -4,7 +4,7 @@
 
 function rerenderSheet() {
   const html = {
-    session: sessionSheetHTML, move: moveSheetHTML, custom: customMoveSheetHTML,
+    dashboard: dashboardHTML, session: sessionSheetHTML, move: moveSheetHTML, custom: customMoveSheetHTML,
     gp: gpSheetHTML, focus: focusSheetHTML, settings: settingsSheetHTML,
     drills: drillSheetHTML, comp: compSheetHTML, match: matchSheetHTML,
   }[draft.kind];
@@ -13,6 +13,7 @@ function rerenderSheet() {
 
 const ACTIONS = {
   ...JOURNEY_ACTIONS,
+  ...HOME_ACTIONS,
   /* navigation */
   tab: el => {
     if (el.dataset.tab === 'skills') ui.skillsTab = 'library';
@@ -167,13 +168,6 @@ const ACTIONS = {
     if (!save()) return; closeSheet(); toast('Focus archived'); renderScreen();
   },
 
-  /* goals */
-  'ramp-up': () => {
-    state.goals.perWeek = state.goals.rampTo;
-    if (!save()) return; toast(`Target is now ${state.goals.perWeek}×/week`); renderScreen();
-  },
-  'ramp-later': () => { state.goals.rampDismissedAt = Date.now(); if (!save()) return; renderScreen(); },
-
   /* review */
   'review-mode': el => { ui.reviewMode = el.dataset.v; ui.reviewAnchor = todayISO(); renderScreen(); },
   'review-step': el => {
@@ -208,8 +202,7 @@ const ACTIONS = {
     state.stripes = d.stripes;
     if (d.since) state.beltStartedAt = fromISODate(d.since);
     if (d.started) state.startedAt = fromISODate(d.started);
-    state.goals.perWeek = d.perWeek;
-    state.goals.rampTo = Math.max(d.rampTo, d.perWeek);
+    state.goals = withTarget(d.perWeek);
     state.settings.theme = d.theme;
     state.profile.name = (d.name || '').trim();
     state.profile.gym = (d.gym || '').trim();
@@ -475,6 +468,7 @@ function finishRestore() {
   ui.libFilter = ui.libStage = 'all';
   ui.libSearch = '';
   ui.libraryScroll = 0;
+  ui.scroll = {};
   ui.journeyMonth = ui.journeyDate = ui.logSearch = '';
   ui.monthly = false;
   show('home');

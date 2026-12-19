@@ -782,3 +782,105 @@ button, input, select, summary, .text-action { touch-action: manipulation; }
 .session .covered { font-size: 1rem; }
 .session .note { font-size: .84rem; color: var(--ink-2); }
 .session .meta { font-size: .8rem; }
+
+/* Home */
+#screen-home, .finding, .dashboard { overflow-wrap: anywhere; }
+.athlete, .home-title, .week-total, .coach-open, .coach-name, .belt-progress, .home-row,
+.target-row, .questions button, .section-option button, .start-options {
+  display: flex; align-items: center; gap: 10px;
+}
+.avatar, .coach-open, .belt-progress, .home-row, .week-plot button, .questions button, .section-option button {
+  text-align: left; background: transparent; padding: 0; border: 0; min-height: 44px;
+}
+.athlete { padding: 10px 0 20px; border-bottom: 1px solid var(--line); }
+.athlete h1 { color: var(--ink); font-size: 1.52rem; line-height: 1.17; letter-spacing: -.045em; margin: 0 0 2px; }
+.athlete > div { color: var(--ink-2); font-size: .815rem; }
+.athlete .icon-btn { margin-left: auto; border-radius: 50%; flex-shrink: 0; }
+.avatar { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border-radius: 50%; background: var(--surface-3); font-weight: 700; letter-spacing: -.04em; }
+.avatar svg, .home-actions svg, .coach-name svg {
+  stroke: currentColor; fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.9; width: 20px; height: 20px; flex: none;
+}
+.training-week { padding-top: 18px; margin-bottom: 16px; }
+.home-title, .target-row, .questions button { justify-content: space-between; }
+.home-title h2 { font-size: 1.08rem; margin: 0; letter-spacing: -.03em; }
+.home-title > span { font-size: .79rem; color: var(--ink-2); }
+.week-total { gap: 7px; align-items: baseline; line-height: 1.15; margin: 4px 0 12px; }
+.week-total strong { font-size: 2.85rem; font-weight: 620; letter-spacing: -.065em; }
+.week-total small { font-size: 1.6rem; color: var(--ink-3); font-weight: 490; letter-spacing: -.04em; }
+.week-total span { color: var(--ink-2); font-size: .88rem; font-weight: 510; }
+.week-total b { margin-left: auto; font-size: 1.38rem; letter-spacing: -.04em; font-weight: 610; }
+.week-plot, .day-options { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); }
+.week-plot button { text-align: center; font-size: .72rem; font-weight: 540; color: var(--ink-2); }
+.week-track { display: flex; align-items: flex-end; height: 44px; border-radius: 5px; margin: 0 3px 5px; background: var(--surface-3); }
+.week-track i { background: var(--cobalt); border-radius: 5px; width: 100%; }
+.week-track .untimed { background: var(--ink-3); }
+.week-plot button:disabled .week-track { background: transparent; border: 1px dashed var(--line-2); }
+.week-plot [aria-current] { font-weight: 750; color: var(--accent); }
+.week-plot [aria-current] .week-track { outline: 1.5px solid var(--accent); outline-offset: 1px; }
+.training-week .small { margin-top: 8px; }
+.home-actions { display: flex; gap: 8px; margin: 16px 0; }
+.home-actions button {
+  flex: 1; display: flex; gap: 6px; align-items: center; justify-content: center;
+  min-height: 48px; padding: 6px; font-size: .84rem; font-weight: 630; letter-spacing: -.015em;
+  color: var(--ink); border-radius: 13px; border: 1px solid var(--line); background: var(--surface);
+}
+.home-actions button:first-child, .home-actions button[aria-pressed=true] { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.today-cue { border-left: 2px solid var(--accent); margin: 18px 0; padding-left: 16px; font-size: .91rem; }
+.today-cue .text-action { text-align: left; }
+.coach-lead {
+  padding: 8px 18px 7px; margin: 16px 0 4px; background: var(--surface);
+  border: 1px solid var(--line); border-radius: var(--radius);
+}
+.coach-open { width: 100%; color: var(--accent); }
+.coach-name { flex: 1; font-weight: 680; font-size: .9rem; gap: 7px; }
+.coach-name svg { width: 26px; }
+.coach-open small { font-size: .75rem; font-weight: 540; color: var(--ink-2); }
+.coach-lead h3, .finding h3 { font-size: 1.45rem; line-height: 1.2; letter-spacing: -.04em; margin: 6px 0; }
+.finding-evidence { color: var(--ink-2); font-size: .835rem; line-height: 1.42; }
+.coach-lead p, .finding p { margin: 10px 0 4px; line-height: 1.45; }
+.coach-lead p { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.start-options { justify-content: space-between; flex-wrap: wrap; margin: 16px 0 10px; }
+.start-options .btn { font-size: .9rem; }
+.belt-progress, .home-row { width: 100%; min-height: 54px; padding: 10px 0; letter-spacing: -.017em; font-size: .94rem; font-weight: 570; }
+.belt-progress { margin: 6px 0 0; padding-block: 17px; border-bottom: 1px solid var(--line); }
+.belt-progress strong { color: var(--accent); font-weight: 630; font-size: 1.38rem; letter-spacing: -.045em; }
+.belt-progress span, .home-row > span { flex: 1; }
+.belt-progress small, .home-row small { display: block; margin-top: 3px; color: var(--ink-2); font-size: .79rem; font-weight: 440; letter-spacing: 0; }
+.belt-progress svg, .home-row svg { color: var(--ink-3); flex-shrink: 0; }
+.home-row { border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.home-row > svg:first-child { color: var(--accent); }
+.home-block { margin-top: 18px; }
+.home-block .home-title { min-height: 44px; }
+.customise { margin: 22px auto; display: flex; }
+.questions button { width: 100%; min-height: 48px; border-bottom: 1px solid var(--line); font-weight: 540; }
+.questions button[aria-pressed=true] { color: var(--accent); font-weight: 660; }
+.questions button span { font-size: .85rem; }
+.finding > .sheet-title { margin: 0; font-size: .93rem; }
+.finding-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 16px 0 24px; }
+.finding-actions .chip { padding: 7px 10px; }
+.finding .history-month { margin: 20px 0 8px; }
+.finding .session { background: var(--surface-2); }
+.target-row { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.dashboard h3 { font-size: 1rem; margin: 18px 0 5px; }
+.dashboard .log-select { width: 100%; }
+.day-options { margin: 8px -5px 18px; }
+.day-options button { padding: 0; font-size: .84rem; min-height: 44px; font-weight: 600; border: 0; border-radius: 9px; background: var(--surface-2); }
+.day-options button[aria-pressed=true] { background: var(--cobalt); color: white; }
+.section-option { display: grid; grid-template-columns: 1fr 54px 44px 44px; border-top: 1px solid var(--line); }
+.section-option button { justify-content: center; min-height: 52px; font-size: .85rem; font-weight: 550; }
+.section-option button:first-child { justify-content: flex-start; gap: 7px; }
+.section-option span { width: 20px; height: 20px; flex: none; border: 1px solid var(--line-2); border-radius: 6px; display: grid; place-items: center; }
+.section-option [aria-pressed=true] span { color: white; background: var(--cobalt); border-color: transparent; }
+.section-option button:nth-child(2) { color: var(--accent); }
+.section-option button[data-d="-1"] svg { transform: rotate(-90deg); }
+.section-option button[data-d="1"] svg { transform: rotate(90deg); }
+.section-option button:disabled { opacity: .32; }
+.decision-list summary { display: flex; min-height: 48px; align-items: center; color: var(--accent); cursor: pointer; }
+@media (max-width: 390px) {
+  .home-actions button { font-size: .815rem; }
+  .home-actions svg { width: 17px; }
+}
+
+.home-row > svg:first-child { width: 20px; height: 20px; }
+.home-row > svg:first-child:not([fill]) { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.sheet-actions .btn:only-child { grid-column: 1 / -1; }

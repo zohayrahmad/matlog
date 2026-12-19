@@ -151,6 +151,7 @@ function buildSessionUpdate(d) {
     sparMins: null, mood: null, feel: null, injury: '',
   };
   for (const k of LOG_FIELDS) s[k] = Array.isArray(d[k]) ? [...d[k]] : d[k];
+  if (s.legacy && JSON.stringify(original.workOn) !== JSON.stringify(s.workOn)) s.confirmedStruggles = true;
   s.logRevision = d.saveId;
   if (!s.spars) s.roundsPartial = false;
   if (s.spars === 0 && (s.rollFeel || s.opponents.length || d.taps.length || s.liveMoves.length) &&

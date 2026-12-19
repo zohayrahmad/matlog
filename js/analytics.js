@@ -48,16 +48,19 @@ function weeklySeries(nWeeks, endIso = todayISO()) {
   return out;
 }
 
+function weeklyTarget() { return state.goals.perWeek || 0; }
+
 function currentWeek() {
   const from = weekStart(todayISO());
   const t = totals(sessionsBetween(from, addDays(from, 7)));
   const target = state.goals.perWeek;
-  return { from, ...t, target, met: t.count >= target, left: Math.max(0, target - t.count) };
+  return { from, ...t, target, met: !!target && t.count >= target, left: Math.max(0, target - t.count) };
 }
 
 // Consecutive weeks hitting the weekly target. The current week only counts
 // once it's met; an unfinished week never breaks the streak.
 function weekStreak() {
+  if (!weeklyTarget()) return 0;
   const target = state.goals.perWeek;
   let week = weekStart(todayISO());
   let streak = 0;
@@ -72,6 +75,7 @@ function weekStreak() {
 }
 
 function bestWeekStreak() {
+  if (!weeklyTarget()) return 0;
   if (!state.sessions.length) return 0;
   const target = state.goals.perWeek;
   const first = weekStart(state.sessions[state.sessions.length - 1].date);
@@ -313,72 +317,7 @@ function milestones() {
   return { list, earned: list.filter(m => m.done), next };
 }
 
-/* ---------- next session plan ---------- */
-function nextSessionPlan() {
-  const plan = [];
-  const recent = state.sessions.slice(0, 6);
-  const tags = tagCounts(recent);
-  const f = state.focus[0];
-  if (f) plan.push({ kind: 'Hunt', text: f.theme, sub: 'Your #1 focus. Go for it in at least 3 rounds.' });
-  if (tags.length) {
-    const [tag, n] = tags[0];
-    const drill = drillForTag(tag);
-    plan.push({
-      kind: 'Fix',
-      text: drill ? drill.name : tagLabel(tag),
-      sub: `${tagLabel(tag)} came up in ${n} of your last ${recent.length} sessions.` + (drill ? ' Ask a partner for 5 minutes on this.' : ''),
-      moveId: drill?.id,
-    });
-  }
-  const caught = tapSummary(state.taps.filter(t => t.date && daysBetween(t.date, todayISO()) <= 60)).caughtBy[0];
-  if (caught && caught[1] >= 2) {
-    const def = (COMMON_SUBS.find(c => c.id === caught[0]) || {}).defence;
-    const mv = def && moveById(def);
-    if (mv) plan.push({ kind: 'Defend', text: mv.name, sub: `${subLabel(caught[0])} got you ${caught[1]}× in the last 60 days.`, moveId: mv.id });
-  }
-  const fading = fadingMoves(1)[0];
-  if (fading) plan.push({ kind: 'Revisit', text: fading.move.name, sub: `Rated "In rolls" or better, but not worked in ${fading.days} days.`, moveId: fading.move.id });
-  if (!plan.length) plan.push({ kind: 'Start', text: 'Set a focus and log a few sessions', sub: 'Your plan builds itself from what you log.' });
-  return plan.slice(0, 3);
-}
-
-/* ---------- home insights ---------- */
-function insights() {
-  const out = [];
-  const today = todayISO();
-  const last = state.sessions[0];
-  if (last) {
-    const gap = daysBetween(last.date, today);
-    if (gap >= 8) out.push({ tone: 'warn', text: `${gap} days since your last session. One session this week restarts the streak.` });
-  }
-  const recent = state.sessions.slice(0, 6);
-  const rt = tagCounts(recent)[0];
-  if (rt && rt[1] >= 3) out.push({ tone: 'info', text: `<strong>${tagLabel(rt[0])}</strong> has come up in ${rt[1]} of your last ${recent.length} sessions. It's your clearest bottleneck.` });
-
-  const injured = state.sessions.find(s => s.injury && daysBetween(s.date, today) <= 14);
-  if (injured) out.push({ tone: 'warn', text: `You flagged <strong>${escapeHtml(injured.injury)}</strong> on ${formatDate(injured.date)}. Tell partners, and drill or flow-roll around it.` });
-
-  const energy = state.sessions.slice(0, 3).filter(s => s.mood);
-  if (energy.length === 3 && energy.every(s => s.mood <= 2)) out.push({ tone: 'warn', text: 'Low energy three sessions running. Look at sleep, food and total load before adding volume.' });
-
-  const feelNow = state.sessions.slice(0, 5).filter(s => s.feel);
-  const feelThen = state.sessions.slice(5, 15).filter(s => s.feel);
-  if (feelNow.length >= 3 && feelThen.length >= 3) {
-    const a = feelNow.reduce((x, s) => x + s.feel, 0) / feelNow.length;
-    const b = feelThen.reduce((x, s) => x + s.feel, 0) / feelThen.length;
-    if (a - b >= 0.5) out.push({ tone: 'good', text: 'Your rolls are going noticeably better than a month ago. The work is landing.' });
-  }
-  state.focus.forEach(f => {
-    const st = focusStats(f);
-    const age = (Date.now() - f.createdAt) / 86400000;
-    if (age > 14 && st.tried === 0) out.push({ tone: 'info', text: `No attempts logged on "<strong>${escapeHtml(f.theme)}</strong>" yet. Try it in your next session's rounds.` });
-  });
-  return out.slice(0, 3);
-}
-
-/* =========================================================
-   REVIEW (weekly / monthly, compared with the previous period)
-   ========================================================= */
+/* ---------- period review ---------- */
 function periodBounds(mode, anchorIso) {
   if (mode === 'month') {
     const from = monthStart(anchorIso);
@@ -399,8 +338,8 @@ function buildReview(mode, anchorIso) {
   const taps = tapSummary(tapsBetween(b.from, b.to));
   const tags = tagCounts(sessions);
   const prevTags = Object.fromEntries(tagCounts(prevSessions));
-  const weeksInPeriod = mode === 'month' ? daysBetween(b.from, b.to) / 7 : 1;
-  const targetSessions = Math.round(state.goals.perWeek * weeksInPeriod);
+  const targetSessions = mode === 'week' && (b.from === weekStart(todayISO()) ||
+    (validDate(state.goals.targetSince) && state.goals.targetSince <= b.from)) ? weeklyTarget() : 0;
 
   const movesWorked = {};
   sessions.forEach(s => (s.moves || []).forEach(id => { movesWorked[id] = (movesWorked[id] || 0) + 1; }));
@@ -412,49 +351,17 @@ function buildReview(mode, anchorIso) {
   const injuries = sessions.filter(s => s.injury).map(s => ({ date: s.date, what: s.injury }));
   const notes = sessions.filter(s => s.notes).map(s => ({ date: s.date, text: s.notes }));
 
-  // headline
-  let headline;
-  if (!cur.count) headline = mode === 'week' ? 'No sessions this week.' : 'No sessions this month.';
-  else {
-    const vs = prev.count ? (cur.count > prev.count ? 'up from' : cur.count < prev.count ? 'down from' : 'level with') + ` ${prev.count}` : 'nothing the period before';
-    headline = trainingSummary(cur) + '. ' + capitalize(vs) + '.';
-  }
-
-  // what changed
+  const headline = cur.count ? trainingSummary(cur) : 'No sessions this ' + mode + '.';
   const changes = [];
-  if (cur.count >= targetSessions && cur.count) changes.push({ tone: 'good', text: `Hit your target of ${targetSessions} session${targetSessions === 1 ? '' : 's'}.` });
-  else if (b.to <= todayISO() || mode === 'month') changes.push({ tone: 'warn', text: `${cur.count} of ${targetSessions} target sessions.` });
-  else changes.push({ tone: 'info', text: `${cur.count} of ${targetSessions} so far, ${Math.max(0, targetSessions - cur.count)} to go.` });
-  if (cur.avgFeel && prev.avgFeel) {
-    const d = cur.avgFeel - prev.avgFeel;
-    if (Math.abs(d) >= 0.4) changes.push({ tone: d > 0 ? 'good' : 'warn', text: `Rolls felt ${d > 0 ? 'better' : 'harder'} than the period before (${feelWord(cur.avgFeel)} vs ${feelWord(prev.avgFeel)}).` });
-  }
-  tags.slice(0, 2).forEach(([t, n]) => {
-    const p = prevTags[t] || 0;
-    changes.push({ tone: 'info', text: `<strong>${tagLabel(t)}</strong> flagged ${n}×` + (p ? ` (${p}× the period before)` : ' (new this period)') + '.' });
+  const confirmed = sessions.filter(s => disciplineOf(s) === 'nogi' && (!s.legacy || s.confirmedStruggles));
+  tagCounts(confirmed).slice(0, 2).forEach(([tag, n]) => {
+    changes.push({ tone:'info', text:`<strong>${escapeHtml(tagLabel(tag))}</strong> flagged in ${n} of ${confirmed.length} eligible logs (${cur.count} total).` });
   });
-  Object.entries(prevTags).forEach(([t, p]) => {
-    if (p >= 2 && !tags.find(([x]) => x === t)) changes.push({ tone: 'good', text: `<strong>${tagLabel(t)}</strong> didn't come up, after ${p}× the period before.` });
-  });
-  if (taps.caughtBy[0] && taps.caughtBy[0][1] >= 2) changes.push({ tone: 'warn', text: `Caught by <strong>${subLabel(taps.caughtBy[0][0])}</strong> ${taps.caughtBy[0][1]}×.` });
-  if (taps.caught[0] && taps.caught[0][1] >= 2) changes.push({ tone: 'good', text: `Your <strong>${subLabel(taps.caught[0][0])}</strong> landed ${taps.caught[0][1]}×. That's becoming a weapon.` });
-  if (cur.avgEnergy && cur.avgEnergy < 2.5) changes.push({ tone: 'warn', text: `Energy averaged ${cur.avgEnergy.toFixed(1)}/5. Recovery is the limiter.` });
-
-  // plan for the next period
-  const plan = [];
-  const nextTarget = state.goals.perWeek;
-  plan.push(`Train ${nextTarget}× next week${cur.count && cur.count < targetSessions ? '. Book the sessions in now' : ''}.`);
-  const topTag = tags[0] || tagCounts(state.sessions.slice(0, 6))[0];
-  if (topTag) {
-    const drill = drillForTag(topTag[0]);
-    plan.push(`Fix <strong>${tagLabel(topTag[0])}</strong>${drill ? `: drill ${escapeHtml(drill.name)}` : ''}, then start one round from that position.`);
-  }
-  if (taps.caughtBy[0]) {
-    const def = moveById((COMMON_SUBS.find(c => c.id === taps.caughtBy[0][0]) || {}).defence || '');
-    if (def) plan.push(`Defence: ${escapeHtml(def.name)}.`);
-  }
-  const f0 = focus.find(x => x.tried === 0) || focus[0];
-  if (f0) plan.push(`Focus: try "${escapeHtml(f0.f.theme)}" in at least 3 rounds.`);
+  const plan = ['Save one detail from class that you want to remember.'];
+  const topic = tagCounts(confirmed)[0]?.[0];
+  if (topic && Object.hasOwn(CUES, topic)) plan.push(CUES[topic]);
+  else if (focus.length) plan.push(`Revisit your focus on ${escapeHtml(focus[0].f.theme)}.`);
+  else plan.push('Review a technique with your coach and update its stage.');
 
   return {
     mode, ...b, key: periodKey(mode, b.from),

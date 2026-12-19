@@ -46,11 +46,11 @@ function weekBarsSVG(series, target) {
     }
     out += `<rect class="hit" x="${padL + i * slot}" y="${padT}" width="${slot}" height="${plotH + padB}" data-tip="${escapeHtml(tip)}"/>`;
     if (i % 3 === series.length % 3 || cur) {
-      out += `<text class="axis-label" x="${x + bw / 2}" y="${H - 5}" text-anchor="middle">${cur ? 'Now' : formatShort(s.week)}</text>`;
+      out += `<text class="axis-label" x="${x + bw / 2}" y="${H - 5}" text-anchor="middle">${s.week === weekStart(todayISO()) ? 'Now' : formatShort(s.week)}</text>`;
     }
   });
-  out += `<line class="target" x1="${padL}" x2="${W}" y1="${y(target)}" y2="${y(target)}"/>`;
-  out += `<text class="target-label" x="${W}" y="${y(target) - 4}" text-anchor="end">target ${target}/wk</text>`;
+  if (target) out += `<line class="target" x1="${padL}" x2="${W}" y1="${y(target)}" y2="${y(target)}"/>`;
+  if (target) out += `<text class="target-label" x="${W}" y="${y(target) - 4}" text-anchor="end">target ${target}/wk</text>`;
   return out + '</svg>';
 }
 

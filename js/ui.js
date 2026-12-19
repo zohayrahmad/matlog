@@ -11,6 +11,7 @@ const ui = {
   skillsTab: 'library',
   libStage: 'all',
   libraryScroll: 0,
+  scroll: {},
   libFilter: 'all',
   libSearch: '',
   logSearch: '',
@@ -62,6 +63,7 @@ function applyTheme() {
 }
 
 function show(screen, fromBack = false) {
+  ui.scroll[ui.screen] = window.scrollY;
   if (ui.screen === 'skills' && $('#screen-skills.active #libList')) ui.libraryScroll = window.scrollY;
   const plan = ui.skillsTab === 'plan';
   const route = { screen, plan };
@@ -78,7 +80,7 @@ function show(screen, fromBack = false) {
     else b.removeAttribute('aria-current');
   });
   renderScreen(screen);
-  window.scrollTo(0, screen === 'skills' && !plan ? ui.libraryScroll : 0);
+  window.scrollTo(0, screen === 'skills' && !plan ? ui.libraryScroll : (screen === 'skills' ? 0 : ui.scroll[screen] || 0));
 }
 
 let closingSheet = false;
@@ -197,114 +199,6 @@ function heroCard(r, { link = true } = {}) {
         ${link ? '<span>Details ›</span>' : ''}
       </div>
     </${link ? 'button' : 'div'}>`;
-}
-
-function weekCard() {
-  const w = currentWeek();
-  const streak = weekStreak();
-  const dots = [];
-  for (let i = 0; i < Math.max(w.target, w.count); i++) {
-    dots.push(`<i class="${i < w.count ? (i >= w.target ? 'on extra' : 'on') : ''}"></i>`);
-  }
-  const msg = w.met ? 'Target hit this week' : `${w.left} more to hit ${w.target} this week`;
-  return `
-    <div class="card week-card">
-      <div>
-        <div class="card-title" style="margin-bottom:8px">This week</div>
-        <div class="week-dots">${dots.join('')}</div>
-        <div class="small muted" style="margin-top:8px">${msg}</div>
-      </div>
-      <div class="streak">
-        <div class="v"><svg class="flame" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 2c1 3.5-1.5 5.5-3 7.5S7 13 7 15a5 5 0 0 0 10 0c0-2.2-1-3.6-2-4.8.2 1.6-.4 2.8-1.5 3.3.6-2.7-.2-6.6-1.5-11.5z"/></svg> ${streak}</div>
-        <div class="l">week streak</div>
-      </div>
-    </div>`;
-}
-
-function rampCard() {
-  const g = state.goals;
-  if (g.perWeek >= g.rampTo) return '';
-  if (weekStreak() < 4) return '';
-  if (g.rampDismissedAt && Date.now() - g.rampDismissedAt < 14 * 86400000) return '';
-  return `
-    <div class="banner">
-      <div style="flex:1">
-        <div class="t">Ready to ramp up?</div>
-        <div class="s">${weekStreak()} weeks straight at ${g.perWeek}×/week. Your plan was to move to ${g.rampTo}× once ${g.perWeek}× stuck.</div>
-        <div class="row" style="margin-top:10px">
-          <button class="btn sm accent" data-act="ramp-up">Go ${g.rampTo}×/week</button>
-          <button class="btn sm ghost" data-act="ramp-later">Not yet</button>
-        </div>
-      </div>
-    </div>`;
-}
-
-function focusCards() {
-  if (!state.focus.length) {
-    return `<button class="list-row" data-act="focus-new"><div class="main"><div class="title">Set a focus</div><div class="sub">Pick 1-3 things to hunt for in rolls. You'll tick them off as you log.</div></div><span class="chev">${ICON.chev}</span></button>`;
-  }
-  return state.focus.map(f => {
-    const st = focusStats(f);
-    return `
-      <div class="card focus-card">
-        <button class="icon-btn edit" data-act="focus-edit" data-id="${f.id}" aria-label="Edit focus">${ICON.edit}</button>
-        <div class="theme">${escapeHtml(f.theme)}</div>
-        ${f.success ? `<div class="success">${escapeHtml(f.success)}</div>` : ''}
-        <div class="focus-stats">
-          <span><b>${st.tried}</b>tried</span>
-          <span><b>${st.worked}</b>worked</span>
-          ${st.rate != null ? `<span style="flex:1">${meterHTML(st.rate, 'green')}</span><span>${Math.round(st.rate * 100)}%</span>` : '<span class="small">Log to track</span>'}
-        </div>
-      </div>`;
-  }).join('') + (state.focus.length < 3 ? `<button class="btn sm ghost block" data-act="focus-new">+ Add focus</button>` : '');
-}
-
-function renderHome() {
-  const r = calcReadiness();
-  const plan = nextSessionPlan();
-  const ins = insights();
-  const last = state.sessions[0];
-  const sub = last
-    ? (() => { const d = daysBetween(last.date, todayISO()); return d === 0 ? 'Trained today. Nice.' : d === 1 ? 'Trained yesterday.' : `Last session ${d} days ago.`; })()
-    : 'Let\'s get your first session in.';
-
-  const welcome = state.sessions.length ? '' : `
-    <div class="welcome">
-      <div class="grid-2">
-        <button class="btn sm accent" data-act="restore">Restore backup</button>
-        <button class="btn sm ghost" data-act="log-new">Log first session</button>
-      </div>
-    </div>`;
-
-  return `
-    <div class="eyebrow" style="margin-top:4px">${formatDate(todayISO(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-    <h1 class="screen-title">${escapeHtml(state.profile.name || 'Training overview')}</h1>
-    <p class="screen-sub">${sub}</p>
-    ${welcome}
-    <button class="home-moves" data-act="update-moves">
-      <span>Update moves</span><span>${getAllMoves().filter(m => moveState(m.id) > 0).length} assessed ${ICON.chev}</span>
-    </button>
-    ${compHomeCard()}
-    ${weekCard()}
-    ${heroCard(r)}
-    ${rampCard()}
-    ${toolsHTML()}
-
-    <div class="section-head"><h2>Next session</h2></div>
-    <div class="card">
-      ${plan.map(p => `
-        <div class="plan-item" ${p.moveId ? `data-act="move-open" data-id="${p.moveId}" style="cursor:pointer"` : ''}>
-          <span class="plan-kind k-${p.kind.toLowerCase()}">${p.kind}</span>
-          <div><div class="plan-text">${escapeHtml(p.text)}</div><div class="plan-sub">${p.sub}</div></div>
-        </div>`).join('')}
-    </div>
-
-    <div class="section-head"><h2>Focus</h2>${state.focus.length ? `<span class="small muted">${state.focus.length}/3 active</span>` : ''}</div>
-    ${focusCards()}
-
-    ${ins.length ? `<div class="section-head"><h2>Insights</h2></div>` + ins.map(i => `
-      <div class="insight tone-${i.tone}"><span class="ic">${i.tone === 'good' ? '↑' : i.tone === 'warn' ? '!' : 'i'}</span><div>${i.text}</div></div>`).join('') : ''}
-  `;
 }
 
 function chip(label, on, attrs, onCls = 'on') {
