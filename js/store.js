@@ -153,6 +153,7 @@ function validateBackup(d) {
   for (const [id, m] of Object.entries(d.moves)) {
     check(validId(id) && isRecord(m) && validLevel(m.state), 'move rating');
     validateRatings(id, m);
+    validateCredit(m.credit);
     for (const key of ['link', 'notes']) check(m[key] == null || typeof m[key] === 'string', 'move ' + key);
   }
   for (const m of d.customMoves || []) check(typeof m.name === 'string' && typeof m.cat === 'string', 'custom move');

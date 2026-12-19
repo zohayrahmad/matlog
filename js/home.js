@@ -31,8 +31,8 @@ function homeWeekHTML() {
   const goal = weeklyTarget();
   const unconfirmed = sessionsBetween(from, addDays(today,1)).filter(s => disciplineOf(s) === 'unknown').length;
   return `<section class="training-week">
-    <div class="home-title"><h2>This week</h2><span>${formatShort(from)} – ${formatShort(addDays(from,6))}</span></div>
-    <div class="week-total"><strong>${week.count}${goal ? `<small> / ${goal}</small>` : ''}</strong>
+    <div class="home-title"><h2>Mat time</h2><span>${formatShort(from)} – ${formatShort(addDays(from,6))}</span></div>
+    <div class="week-body"><div class="week-total"><strong>${week.count}${goal ? `<small> / ${goal}</small>` : ''}</strong>
       <span>${week.count === 1 && !goal ? 'session' : 'sessions'}</span>
       ${week.timed ? `<b>${Math.floor(week.minutes/60) ? Math.floor(week.minutes/60) + 'h ' : ''}${week.minutes%60 ? week.minutes%60 + 'm' : ''}</b>` : ''}
     </div>
@@ -41,6 +41,7 @@ function homeWeekHTML() {
         aria-label="${formatDate(d.date)} · ${trainingSummary(d)}" ${d.date === today ? 'aria-current="date"' : ''}>
         <span class="week-track">${d.timed ? `<strong class="${d.minutes/scale < .45 ? 'above' : ''}">${d.minutes}m</strong>` : ''}${d.count ? `<i style="height:${Math.max(12,100*d.minutes/scale)}%" class="${d.timed ? '' : 'untimed'}"></i>` : ''}</span>
         ${d.label}</button>`).join('')}
+    </div>
     </div>
     ${week.timed < week.count ? `<div class="small muted">Time recorded for ${week.timed} of ${week.count} sessions</div>` : ''}
     ${unconfirmed ? `<button class="text-action" data-act="settings">${unconfirmed} unconfirmed · Review discipline ${ICON.chev}</button>` : ''}
@@ -72,28 +73,33 @@ function findingText(item) {
 }
 
 function homeCoachHTML(items, fresh) {
-  const top = items[0];
-  const body = top ? findingText(top) :
-    fresh ? '<h3>Start your training record</h3><p>Log a class or rate a technique. You can do either one on its own.</p>' :
-    '<h3>No new patterns yet</h3><p>Mat Coach looks for repeated challenges in no-gi logs and changes in your ratings.</p>';
-  return `<section class="coach-lead">
-    <button class="coach-open" data-act="coach">
-      <span class="coach-name"><svg viewBox="0 0 26 16" aria-hidden="true"><path d="M0 9h5l3-6 5 11 4-9 3 4h6"/></svg>Mat Coach</span>
-      ${top ? `<small>${findingLabel(top)}</small>` : ''}${ICON.chev}
-    </button>
-    ${body}
-    ${top ? `<button class="text-action" data-act="finding" data-id="${escapeHtml(top.id)}">${top.logs.length ? `View ${top.logs.length} log${top.logs.length === 1 ? '' : 's'}` : 'View evidence'} ${ICON.chev}</button>` :
-      fresh ? '<div class="start-options"><button class="btn accent" data-act="log-new">Log a class</button><button class="text-action" data-act="restore">Restore backup</button></div>' :
-      '<button class="text-action" data-act="coach">Explore questions ' + ICON.chev + '</button>'}
+  const last=state.sessions.find(s=>disciplineOf(s)==='nogi');
+  const change=items.find(f=>f.id.startsWith('stage/') && (!last || f.date>=last.date));
+  const gap=items.find(f=>f.id.startsWith('check/'));
+  const top=items[0]?.pinned || items[0]?.priority || items[0]?.followUp || items[0]?.weight>=90?items[0]:change || gap || items[0];
+  const prompt=!development().assessed && !top;
+  const label=top?.id.startsWith('stage/')?'Stage change':top?.key?'Next check':top?findingLabel(top):'First assessment';
+  const check=top?.moveId && byCheck(evidenceLink(top.moveId).key);
+  const action=prompt?`<button class="next-step" data-act="area" data-area="0">Assess escapes ${ICON.next}</button>`:
+    top?.key || check ? `<button class="next-step" data-act="area" data-area="${top.area??check.area}" data-key="${top.key||check.key}">Review ${RUBRIC.areas[top.area??check.area].short.toLowerCase()} ${ICON.next}</button>`:'';
+  return `<section class="briefing">
+    <div class="bench-top"><span class="kicker">${label}</span>
+      <button class="text-action" data-act="coach">Mat Coach ${ICON.chev}</button></div>
+    <h2>${top?escapeHtml(top.title):prompt?'Build your first baseline':'Review your game'}</h2>
+    <p>${top?escapeHtml(top.evidence):prompt?'Start with three escapes. Rate the ones you know and leave the rest open.':'Revisit a position or update your ratings when something changes.'}</p>
+    <div class="brief-actions">${action}
+      ${top?`<button class="text-action" data-act="finding" data-id="${escapeHtml(top.id)}">Evidence ${ICON.chev}</button>`:
+        fresh?'<button class="text-action" data-act="restore">Restore backup</button>':'<button class="text-action" data-act="update-moves">Open library</button>'}</div>
   </section>`;
 }
 
 function homeProgressHTML() {
-  const r = calcReadiness();
-  return `<button class="belt-progress" data-act="go" data-to="progress">
-    <span><b>Blue belt progress</b>
-      <small>Legacy assessment · ${r.assessed}/${r.assessed + r.unratedCore} core rated</small></span>
-    <strong>${r.pct == null ? '—' : r.pct + '%'}</strong>${ICON.chev}
+  if (state.belt!=='white') return archiveHTML();
+  const d=development();
+  return `<button class="compact-score" data-act="open-performance">
+    <span class="bench-top"><b>Blue belt development</b><span>${coverageText(d)}</span></span>
+    ${coverageRail(d)}
+    <span class="bench-top"><span>${d.index==null?d.assessed+'/24 assessed':d.index+'/100'} · ${d.live} live · ${bounds(d)}</span>${ICON.chev}</span>
   </button>`;
 }
 
@@ -123,14 +129,6 @@ function focusHTML() {
   </section>`;
 }
 
-function contextHTML(findings) {
-  // A pinned topic stays in front without obscuring an imminent event or the week recap.
-  const extra = findings.slice(1).filter(f => /^(comp|recap|volume|recall)\//.test(f.id)).slice(0,2);
-  if (!extra.length) return '';
-  return `<section class="home-block">${extra.map(f => homeRow('finding',f.title,
-    f.compId ? f.evidence + ' · ' + f.suggestion : f.evidence, `data-id="${escapeHtml(f.id)}"`)).join('')}</section>`;
-}
-
 function renderHome() {
   const prefs = homePreferences(), findings = coachFindings();
   const fresh = !state.sessions.length && !getAllMoves().some(m => moveState(m.id));
@@ -140,11 +138,13 @@ function renderHome() {
     recent:recentHTML, focus:focusHTML, tools:toolsHTML,
   };
   const actions = homeActionsHTML(prefs,findings);
-  const context = sections.includes('coach') ? contextHTML(findings) : '';
-  const after = sections.indexOf('progress') > sections.indexOf('coach') ? 'progress' : 'coach';
-  return athleteHTML() + (sections[0] !== 'week' ? actions : '') +
-    sections.map((id,i) => content[id]() + (id === after ? context : '') + (i === 0 && id === 'week' ? actions : '')).join('') +
-    `<button class="text-action customise" data-act="dashboard">${ICON.edit} Customise Home</button>`;
+  const split=sections.findIndex((id,i)=>i>0 && !['week','coach','progress'].includes(id));
+  const leading=sections.slice(0,split<0?sections.length:split);
+  const rest=sections.slice(leading.length);
+  return athleteHTML()+`<div class="home-layout"><div>
+    ${leading.map(id=>content[id]()).join('')}${actions}</div>
+    <div>${rest.map(id=>content[id]()).join('')}
+    <button class="text-action customise" data-act="dashboard">${ICON.edit} Customise Home</button></div></div>`;
 }
 
 function coachHTML(group) {
@@ -179,6 +179,8 @@ function findingHTML(item) {
     ${item.group === 'patterns' ? '<p class="small muted">Based on recorded details only. Untagged sessions and partial tap counts may leave gaps.</p>' : ''}
     ${move ? homeRow('cue-move', move.name, item.group === 'progress' ? 'Rating history' : 'Related technique',
       `data-id="${escapeHtml(move.id)}" data-pane="${item.group === 'progress' ? 'history' : 'stage'}"`,ICON.skills) : ''}
+    ${item.area!=null ? homeRow('area','Review checks',item.title,`data-area="${item.area}" data-key="${item.key}"`):''}
+    ${item.mapPos ? homeRow('map-root','Open Game Map',POSITIONS[item.mapPos],`data-pos="${item.mapPos}"`):''}
     ${pos ? homeRow('gp-open', pos.label, 'Game plan', `data-id="${pos.id}"`) : ''}
     ${item.compId ? homeRow('coach-comp','Competition details','',`data-id="${escapeHtml(item.compId)}"`, ICON.trophy) : ''}
     <div class="finding-actions">${choices.map(([key,label]) =>

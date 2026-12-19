@@ -751,3 +751,134 @@ test('saved paths handle loops, gaps, edits and custom moves independently of pr
   assert.throws(()=>run("validateBackup({...state,routeBook:{edges:[...STARTERS,...STARTERS]}})"));
 });
 
+
+function ratedProfile(level) {
+  const app=coachingApp(0);
+  app.run(`const allTech=[...TECH.values()];
+    const primary=CHECKS.map(c=>allTech.find(m=>m.core && m.check===c.key));
+    function populate(n) {
+      for (const m of primary) state.moves[m.id]={state:n,credit:{source:'confirmed',date:todayISO(),key:m.check}};
+    }
+    populate(${level})`);
+  return app;
+}
+
+test('all rubric links resolve, each check has a Core route and the five stages scale linearly',()=>{
+  const {run}=ratedProfile(0);
+  assert.equal(run('new Set(primary.map(m=>m.id)).size'),24);
+  assert.equal(run('allTech.every(m=>!m.check || byCheck(m.check))'),true);
+  assert.equal(run('allTech.filter(m=>m.ambiguous).length'),13);
+  assert.deepEqual(run('RUBRIC.areas.map(a=>a.weight)'),[18,12,15,10,12,12,11,10]);
+  assert.equal(run('development().areas.every(a=>a.pct==null)'),true);
+  assert.equal(run('development().index'),null);
+  assert.equal(run('development().upper'),100);
+  for (let level=1;level<=4;level++) {
+    run('populate('+level+')');
+    assert.equal(run('development().index'),level*25);
+    assert.equal(run('development().live'),level>=3?24:0);
+    assert.equal(run('development().reliable'),level===4?24:0);
+    assert.equal(run('Math.round(development().coverage)'),100);
+  }
+  run('for(const m of primary.slice(0,3))state.moves[m.id].state=0');
+  assert.equal(run('Math.round(development().coverage)'),82);
+  assert.equal(run('development().index'),null);
+});
+
+test('coverage rule at 80 and 90 percent, 63 demonstrated points, unknown range and no dilution',()=>{
+  const {run}=ratedProfile(3);
+  // Two wrestling checks open (10). Three escapes at level two remove 4.5 points.
+  run("for(const i of [6,7])state.moves[primary[i].id].state=0;for(const m of primary.slice(0,3))state.moves[m.id].state=2");
+  assert.equal(run('Math.round(development().coverage)'),90);
+  assert.equal(run('Math.round(development().points)'),63);
+  assert.equal(run('development().index'),70);
+  assert.equal(run('Math.round(development().upper)'),73);
+  run("state.customMoves.push({id:'cm_test',cat:'Escapes',name:'Unrated'});state.moves.cm_test={state:0}");
+  assert.equal(run('development().index'),70);
+  run("for(const i of [0,3])state.moves[primary[i].id].state=0");
+  assert.equal(run("Math.round(development().coverage)"),80);
+  assert.ok(run('development().index'));
+  run("state.moves[primary[4].id].state=0");
+  assert.equal(run('development().index'),null);
+});
+
+test('only one best alternative counts, ambiguity waits, instructor overrides move a single link',()=>{
+  const {run}=coachingApp(0);
+  run("state.moves.st5.state=4;state.routeBook={edges:STARTERS};state.sessions=[{id:'a',discipline:'nogi',date:todayISO(),moves:['g13'],liveMoves:['g13'],rolls:{peer:{win:12}}}]");
+  assert.equal(run('development().assessed'),0);
+  run("state.moves.g13.state=3;state.moves.g2.state=2");
+  assert.equal(run('development().assessed'),1);
+  assert.equal(run('development().points'),3);
+  assert.equal(run("development().checks.find(c=>c.key==='sweep').best.confidence"),'Live example');
+  run("state.moves.st5.credit={key:'takedown',source:'confirmed',date:todayISO()}");
+  assert.equal(run('development().reliable'),1);
+  run("state.moves.g2.state=0;state.moves.g13.credit={key:'balance',source:'instructor',date:todayISO(),level:3,revision:0};restoreBackup(prepareBackup(JSON.stringify(state)).data)");
+  assert.equal(run("development().checks.find(c=>c.key==='sweep').level"),0);
+  assert.equal(run("development().checks.find(c=>c.key==='balance').best.instructor"),true);
+  run("state=withRating(state,'g13',4)");
+  assert.equal(run("development().checks.find(c=>c.key==='balance').best.instructor"),false);
+  assert.equal(run('development().assessed'),2);
+  assert.throws(()=>run("state.moves.g13.credit.key='missing';validateBackup(state)"));
+});
+
+test('dated comparable cohorts exclude first ratings, undated imports, resets and corrections, undo recomputes',()=>{
+  const {run}=coachingApp(0);
+  run(`state.moves.e1.state=3;
+    state=withRating(state,'g13',2,{date:'2026-07-01'});
+    state=withRating(state,'g13',3);
+    state=withRating(state,'e4',3);
+    state=withRating(state,'e5',2,{date:'2026-08-01'});
+    state=withRating(state,'e5',4,{correction:true});
+    const beforeUndo=rankSnapshot()`);
+  assert.equal(run('developmentTrend(development(),30).count'),1);
+  assert.equal(run('developmentTrend(development(),90).delta'),25);
+  assert.equal(run('livePace(development())'),null);
+  run("undoRating(ratingHistory('g13').at(-1))");
+  assert.equal(run('developmentTrend(development(),30).delta'),0);
+  assert.equal(run('beforeUndo.points-development().points'),1);
+  run("state=withRating(state,'g13',0);state=withRating(state,'g13',4)");
+  assert.equal(run('developmentTrend(development(),30)'),null);
+});
+
+test('conditional pace requires sustained dated progress across separate dates',()=>{
+  const {run}=coachingApp(0);
+  run(`for(const [i,id] of ['e1','e4','e5'].entries()) {
+    state=withRating(state,id,2,{date:'2026-07-01'});
+    state=withRating(state,id,3,{date:addDays(todayISO(),-i*10)});
+  }`);
+  assert.deepEqual(run('livePace(development())'),{count:3,weeks:8});
+  run("state=withRating(state,'e4',2)");
+  assert.equal(run('livePace(development())'),null);
+});
+
+test('style uses distinct explicit positives only, separates preferences, and enforces the lead',()=>{
+  const {run}=coachingApp(10);
+  run("state.routeBook={edges:[{...STARTERS[0],star:true}]};state.sessions.forEach((s,i)=>{s.moves=['st5'];s.liveMoves=i<4?['g2','g13','g13']:i<8?['st7']:[]})");
+  assert.equal(run('styleProfile().preferred.length'),1);
+  assert.equal(run('styleProfile().label'),'Mixed');
+  assert.equal(run('styleProfile().ranked[0][1]'),4);
+  run("state.sessions[4].liveMoves=['g13']");
+  assert.equal(run('styleProfile().label'),'Guard');
+  assert.equal(run('development().assessed'),0);
+  run("state.sessions[0].discipline='gi'");
+  assert.equal(run('styleProfile().label'),'Insufficient evidence');
+});
+
+test('schema 5 stays byte-identical on load and preserves an exact snapshot before first Phase 2 write',()=>{
+  const raw=JSON.stringify({schemaVersion:5,sessions:[],moves:{g13:{state:2,extra:true}},other:{value:'saved'}},null,2);
+  for (const key of ['matlog_v1_pre_phase2','matlog_v1',null]) {
+    const {store,run}=loadApp({matlog_v1:raw},NOW,key);
+    assert.equal(store.matlog_v1,raw);
+    const save="commitAssessment(withRating(state,'g13',3))";
+    if(key) {
+      assert.throws(()=>run(save));
+      assert.equal(store.matlog_v1,raw);
+      assert.equal(run("moveState('g13')"),2);
+    } else {
+      run(save);
+      assert.equal(store.matlog_v1_pre_phase2,raw);
+      assert.equal(run('state.moves.g13.extra'),true);
+      assert.equal(run('state.other.value'),'saved');
+    }
+  }
+});
+

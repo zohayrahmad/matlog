@@ -226,7 +226,7 @@ function updateLog(panel) {
   const top = scroll.scrollTop;
   const current = document.activeElement;
   const key = current?.dataset;
-  const trigger = key?.key != null ? ['key','val'] : ['panel','field','rating','correction'].filter(k => key?.[k] != null);
+  const trigger = key?.key != null ? ['key','val'] : ['mode','panel','field','rating','correction'].filter(k => key?.[k] != null);
   $('#sheetBody').innerHTML = sessionSheetHTML();
   const next = $('.log-scroll');
   next.scrollTop = top;

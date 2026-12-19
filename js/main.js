@@ -14,10 +14,12 @@ function rerenderSheet() {
 const ACTIONS = {
   ...JOURNEY_ACTIONS,
   ...routeActions(),
+  ...intelligenceActions(),
   ...HOME_ACTIONS,
   /* navigation */
   tab: el => {
     if (el.dataset.tab === 'skills') ui.skillsTab = 'map';
+    if (el.dataset.tab === 'review') {ui.trainingReview=false;ui.scroll.review=0;}
     show(el.dataset.tab);
   },
   go: el => show(el.dataset.to),
@@ -82,13 +84,19 @@ const ACTIONS = {
     if (draft?.kind !== 'move') return;
     const id = draft.id;
     const value = Number(el.dataset.v);
+    const link=evidenceLink(id);
+    const before=byCheck(link.key) && development().checks.find(c=>c.key===link.key);
     if (moveState(id) === value) { closeSheet(); return; }
     const correction = !!$('[data-input="correction"]')?.checked;
     if (!tryAssessment(() => commitAssessment(withRating(state, id, value, { correction })))) return;
     const change = ratingHistory(id).at(-1);
     closeSheet();
     refreshRatings();
-    toast(correction ? 'Rating corrected' : value ? STATE_LABELS[value] + ' saved' : 'Rating cleared',
+    const checkLevel=before && development().checks.find(c=>c.key===link.key).level;
+    const message=correction?'Rating corrected':value?STATE_LABELS[value]+' saved':'Rating cleared';
+    const detail=link.pending && value?' · Check unconfirmed':before && before.level!==checkLevel?
+      ' · '+RUBRIC.areas[before.area].short+' '+before.level+' → '+checkLevel:'';
+    toast(message+detail,
       { label: 'Undo', fn: () => undoMove(change) });
   },
   'undo-rating': () => undoMove(ratingHistory(draft.id).at(-1)),
@@ -204,7 +212,8 @@ const ACTIONS = {
   'save-settings': () => {
     const d = draft;
     const rankChanged = d.belt !== state.belt || d.stripes !== state.stripes;
-    if (rankChanged) state.promotions.push({ date: d.belt !== state.belt && d.since ? d.since : todayISO(), belt: d.belt, stripes: d.stripes });
+    if (rankChanged) state.promotions.push({ date: d.belt !== state.belt && d.since ? d.since : todayISO(), belt: d.belt, stripes: d.stripes,
+      ...(state.belt==='white' && d.belt!=='white'?{blueAssessment:rankSnapshot()}:{}) });
     state.belt = d.belt;
     state.stripes = d.stripes;
     if (d.since && d.since !== toISODate(state.beltStartedAt)) state.beltStartedAt = fromISODate(d.since);

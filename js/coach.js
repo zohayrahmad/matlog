@@ -142,10 +142,26 @@ function coachFindings(today = todayISO()) {
       refs:[event.date + '/' + event.to + '/' + ratingHistory(move.id).length],
       evidence: `${STATE_LABELS[event.from]} → ${STATE_LABELS[event.to]} · Self-rated ${ratingDate(event.date)}`,
       suggestion: route ? 'Revisit your ' + route.label.toLowerCase() + ' route and check the setup.' : 'What made the difference? Save a cue in the technique notes.',
-      posId:route?.id, logs: confirmed.filter(s => s.id === event.sessionId), weight:74 });
+      posId:route?.id, mapPos:routeBook().edges.find(e=>e.id===move.id)?.from, logs: confirmed.filter(s => s.id === event.sessionId), weight:74 });
   }
 
-  const favourite = GAMEPLAN_POSITIONS.find(p => p.id === prefs.favourite);
+  const profile=development(today);
+  const review=reviewAreas(profile)[0];
+  if (profile.assessed && review.live<3) {
+    const next=review.checks.slice().sort((a,b)=>a.level-b.level)[0];
+    add({id:'check/'+next.key,group:'practice',title:next.label,area:review.area,key:next.key,
+      refs:review.checks.map(c=>c.key+'/'+c.level),
+      evidence:review.short+' · '+review.assessed+'/3 assessed · '+review.live+' live or better',
+      suggestion:next.level?'Review this stage after a chance to try it live.':'Choose a familiar technique to fill this gap in your assessment.',weight:54});
+  }
+  const book=routeBook();
+  const star=book.favourite;
+  if (star && routeGap(star,book.edges)) {
+    const gap=routeGap(star,book.edges);
+    add({id:'map/'+star,group:'routes',title:POSITIONS[star],mapPos:star,refs:[star+'/'+gap.goal],
+      evidence:'No saved route · '+gap.goal,suggestion:gap.repair?'Consider '+routeName(gap.repair)+' from here.':'Explore a follow-up from this position.',weight:59});
+  }
+  const favourite = GAMEPLAN_POSITIONS.find(p => p.id === prefs.favourite && p.id!==star && !book.edges.some(e=>e.from===p.id));
   const route = favourite && state.gameplan[favourite.id]?.moves?.map(moveById).find(Boolean);
   if (favourite && !route) {
     add({ id:'route/' + favourite.id, group:'routes', title:favourite.label, posId:favourite.id,

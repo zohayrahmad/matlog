@@ -109,7 +109,7 @@ function routeStage(m) {
   if (!s) return ['unknown','○ Unknown'];
   if (state.moves[m.id]?.inconsistent) return ['uneven','≈ Inconsistent'];
   if (s===4) return ['reliable','✓ Reliable'];
-  return ['building','◒ '+STATE_LABELS[s]];
+  return ['building','● '+STATE_LABELS[s]];
 }
 function routeName(e) { return e.id==='t3'?'Arm triangle from mount':moveById(e.id)?.name; }
 function routeOption(e,saved) {
@@ -245,11 +245,11 @@ function routeActions() { return {
 
 function movePathHTML(m) {
   const from=positionFor(m);
-  const path=from?`<button data-act="map-root" data-pos="${from}">${(m.from||[from]).map(p=>POSITIONS[p]).join(' / ')} → ${(m.to||[m.placement.to]).map(p=>POSITIONS[p]).join(' / ')}<small>Show on map →</small></button>`:'';
+  const path=from?`<button data-act="map-root" data-pos="${from}">${(TECH.get(m.id)?.from||[from]).map(p=>POSITIONS[p]).join(' / ')} → ${(TECH.get(m.id)?.to||[m.placement.to]).map(p=>POSITIONS[p]).join(' / ')}<small>Show on map →</small></button>`:'';
   const menu=(id,selected)=>`<select id="${id}" aria-label="${id==='placeFrom'?'Start position':'End position'}"><option value="">Choose position</option>
     ${Object.entries(POSITIONS).filter(([k])=>id==='placeTo'||k!=='finish').map(([k,name])=>`<option value="${k}" ${selected===k?'selected':''}>${name}</option>`).join('')}</select>`;
   const placement=state.customMoves.some(c=>c.id===m.id)?`<details><summary>${from?'Edit':'Assign'} position</summary>
     <p>Changing position removes incompatible links.</p>From ${menu('placeFrom',from)} To ${menu('placeTo',m.placement?.to)}
     <button class="text-action" data-act="place-custom">Confirm placement</button></details>`:'';
-  return path+placement+(typeof whyMoveHTML==='function'?whyMoveHTML(m):'');
+  return path+placement+whyMoveHTML(m);
 }

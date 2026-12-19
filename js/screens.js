@@ -215,7 +215,8 @@ function moveSheetHTML() {
     <div class="profile-actions">
       <button class="text-action" data-act="wish" data-id="${id}">${state.moves[id].wish?'♥ Saved':'♡ Wishlist'}</button>
       <button class="text-action" data-act="uneven" data-id="${id}">${state.moves[id].inconsistent?'✓ Inconsistent':'Mark inconsistent'}</button>
-    </div>${m.cue?`<p class="caption">${escapeHtml(m.cue)}</p>`:''}`}
+    </div>${TECH.get(m.id)?.aliases.length?`<div class="caption">Also called ${escapeHtml(m.aliases.join(', '))}</div>`:''}
+    ${m.cue?`<p class="caption">${escapeHtml(m.cue)}</p>`:''}`}
   </div>`;
 }
 
@@ -319,7 +320,7 @@ function reviewEvidenceHTML(r) {
   </div>`;
 }
 
-function renderReview() {
+function trainingReviewHTML() {
   const r = buildReview(ui.reviewMode, ui.reviewAnchor);
   const isCurrent = r.from <= todayISO() && todayISO() < r.to;
   const label = ui.reviewMode === 'week'
@@ -331,8 +332,7 @@ function renderReview() {
   const series = weeklySeries(12, isCurrent ? todayISO() : addDays(r.to, -1));
 
   return `
-    <h1 class="screen-title">Performance</h1>
-    ${homeProgressHTML()}
+
     <div class="seg" style="margin-bottom:12px">
       <button class="${ui.reviewMode === 'week' ? 'on' : ''}" data-act="review-mode" data-v="week">Week</button>
       <button class="${ui.reviewMode === 'month' ? 'on' : ''}" data-act="review-mode" data-v="month">Month</button>
