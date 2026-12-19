@@ -185,6 +185,11 @@ function coachFindings(today = todayISO()) {
     suggestion:'Look back at your logs and keep one useful cue for next week.', weight:52,
   });
 
+  const peers=within60.filter(s=>recorded(s.rolls,['peer']));
+  const even=peers.reduce((n,s)=>n+roundCell(s.rolls,'peer','even'),0);
+  if (peers.length>=3 && even>=2) add({id:'rounds/peer',group:'practice',title:'Same-level rounds',logs:peers,
+    evidence:`${even} even out of ${peers.reduce((n,s)=>n+recorded(s.rolls,['peer']),0)} recorded across ${peers.length} sessions · ${evidenceDates(peers)}`,
+    suggestion:'Which position kept the round close? Revisit it with a training partner.',weight:43});
   const last = confirmed[0];
   if (last && last.date !== today) {
     const source = confirmed.find(s => (s.notes || s.workOnNote || s.workedNote || s.moves.some(moveById)) &&

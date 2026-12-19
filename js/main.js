@@ -29,6 +29,7 @@ const ACTIONS = {
   'save-session': () => saveLog(),
   'delete-session': () => saveLog(true),
   'discard-session': () => discardLog(),
+  matrix: editMatrix,
   'log-choice': el => logChoice(el),
   'log-panel': el => toggleLogPanel(el.dataset.panel),
   'log-done': () => closeSheet(),

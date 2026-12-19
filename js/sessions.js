@@ -51,7 +51,7 @@ function newSessionDraft(id = null) {
   const d = {
     kind: 'session', id, key: id ? 'edit:' + id : 'new', saveId: logId('ses'),
     version: sessionVersion(id), date: todayISO(), type: original?.type || usualSessionType(),
-    minutes: null, spars: null, roundsPartial: false, rollFeel: null, opponents: [],
+    rolls: original?.rolls || {}, minutes: null, spars: null, roundsPartial: false, rollFeel: null, opponents: [],
     tapCoverage: events.length ? 'partial' : null, taps: events.map(t => ({ ...t })),
     worked: [], workOn: [], workedNote: '', workOnNote: '', notes: '', covered: '',
     moves: [], liveMoves: [], ratings: {}, moveSearch: '', panels: {},
@@ -136,7 +136,7 @@ function roundText(s) {
 function sessionSummary(s, events) {
   const counts = [s.minutes != null ? s.minutes + ' min' : '',
     roundText(s),
-    ROLL_FEELS[s.rollFeel], tapText(s.tapCoverage, events)];
+    ROLL_FEELS[s.rollFeel], recorded(s.rolls) && gridSummary(s), tapText(s.tapCoverage, events)];
   return counts.filter(Boolean).join(' · ');
 }
 
@@ -154,6 +154,10 @@ function buildSessionUpdate(d) {
   if (s.legacy && JSON.stringify(original.workOn) !== JSON.stringify(s.workOn)) {
     const selected = confirmedTags(original);
     s.confirmedStruggles = s.workOn.filter(tag => selected.includes(tag) || !original.workOn.includes(tag));
+  }
+  if (d.rolls) s.rolls = d.rolls;
+  if (gridConflict(s) && (!original || original.spars !== s.spars || JSON.stringify(s.rolls) !== JSON.stringify(original.rolls))) {
+    throw new BackupError('More outcomes than rounds. Adjust the grid or update the total.');
   }
   s.logRevision = d.saveId;
   if (!s.spars) s.roundsPartial = false;

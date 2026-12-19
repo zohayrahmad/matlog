@@ -302,7 +302,7 @@ function focusSheetHTML() {
    REVIEW
    ========================================================= */
 function reviewEvidenceHTML(r) {
-  const rl = ROLL_LEVELS.filter(l => r.rolls[l.id].n);
+  const rl = [];
   const ps = POSITIONAL.filter(p => r.positional[p.id]);
   if (!rl.length && !ps.length && !r.drills) return '';
   return `<div class="card"><div class="card-title">Live evidence</div>
@@ -362,6 +362,7 @@ function renderReview() {
         <div><div class="small muted" style="margin-bottom:6px">I caught · ${r.taps.outCount}</div>${hbarsHTML(r.taps.caught.map(([k, n]) => [subLabel(k), n]), { cls: 'green' })}</div>
       </div></div>` : ''}
 
+    ${roundReport(r.sessions)}
     ${reviewEvidenceHTML(r)}
 
     ${r.focus.length ? `<div class="card"><div class="card-title">Focus</div>

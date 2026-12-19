@@ -78,15 +78,16 @@ function logPanel(key, icon, title, summary, content) {
 
 function rollingHTML() {
   const d = draft;
-  if (d.spars === 0) return '<p class="no-rolls">No rolls recorded. You can still add notes and techniques.</p>';
+  if (d.spars === 0 && !recorded(d.rolls)) return '<p class="no-rolls">No rolls recorded. You can still add notes and techniques.</p>';
   const oldFeel = state.sessions.find(s => s.id === d.id)?.feel;
   const beltCount = d.opponents.filter(level => BELTS.some(b => b.id === level)).length;
-  return `<div class="log-label partner-label">Partner mix
+  return `${logPanel('matrix','<path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18m6-18v18"/>','Rolling table',recorded(d.rolls)?gridSummary(d):'Optional',matrixHTML)}
+    <div class="log-label partner-label">Partner mix
     <button class="text-action belt-toggle" data-act="log-panel" data-panel="belts" aria-expanded="${!!d.panels.belts}">
       ${d.panels.belts ? 'Hide belts' : 'Choose belts'}${beltCount ? ' · ' + beltCount + ' selected' : ''} ${ICON.chev}
     </button></div>
     <div class="log-options opponents">
-      ${Object.entries(OPPONENTS).map(([v, label]) => logButton('opponents', v, label, d.opponents.includes(v))).join('')}
+      ${Object.entries(OPPONENTS).map(([v, label]) => logButton('opponents', v, label, d.opponents.includes(v) || recorded(d.rolls,[v==='similar'?'peer':v])>0)).join('')}
     </div>
     ${d.panels.belts ? `<div class="log-options belt-options">${BELTS.map(b => logButton('opponents', b.id, b.name, d.opponents.includes(b.id))).join('')}</div>` : ''}
     <div class="log-label">How did the rolls feel?${oldFeel && !d.rollFeel ? `<span>Previously · ${FEEL[oldFeel].label}</span>` : ''}</div>
@@ -242,11 +243,15 @@ function updateLog(panel) {
 
 function toggleLogPanel(key) {
   draft.panels[key] = !draft.panels[key];
-  updateLog(['reflection','techniques','taps'].includes(key) ? key : null);
+  updateLog(['matrix','reflection','techniques','taps'].includes(key) ? key : null);
 }
 
 function changeRoundCount(value) {
   const d = draft;
+  if (value === 0 && recorded(d.rolls)) {
+    alert('Clear recorded outcomes in the rolling table before selecting None.');
+    return;
+  }
   if (value === 0 && d.spars !== 0 && (d.rollFeel || d.taps.length || d.opponents.length || d.liveMoves.length)) {
     if (!confirm('No rolls will clear partners, roll feel, live tags and taps from this draft. Continue?')) return;
     d.rollFeel = null;
@@ -266,7 +271,10 @@ function logChoice(el) {
   switch (key) {
     case 'minutes': d.minutes = d.minutes === Number(val) ? null : Number(val); break;
     case 'spars': changeRoundCount(d.spars === Number(val) ? null : Number(val)); break;
-    case 'opponents': case 'worked': case 'workOn': case 'liveMoves':
+    case 'opponents':
+      if (recorded(d.rolls,[val==='similar'?'peer':val])) { toast('Included from rolling table'); return; }
+      // fall through
+    case 'worked': case 'workOn': case 'liveMoves':
       d[key] = d[key].includes(val) ? d[key].filter(x => x !== val) : [...d[key], val];
       break;
     case 'roundsPartial': d.roundsPartial = !d.roundsPartial; break;
@@ -345,6 +353,10 @@ function saveLog(deleting = false) {
       return;
     }
     d.tapCoverage = null;
+  }
+  if (!deleting && gridConflict(d)) {
+    if (!confirm(gridSummary(d) + '. Update total to ' + recorded(d.rolls) + '? Cancel to correct the grid.')) return;
+    d.spars=recorded(d.rolls);
   }
   let undo;
   try { undo = commitSession(d, deleting); }

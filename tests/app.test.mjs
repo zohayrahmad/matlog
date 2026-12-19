@@ -685,3 +685,30 @@ test('offline shell and install manifest share relative paths and one asset vers
     assert.ok(core.includes('./' + asset),asset);
   }
 });
+
+test('remembered rounds edit one aggregate only and survive drafts and backup',()=>{
+  const {run}=coachingApp(0);
+  run(`const grid=newSessionDraft(); grid.spars=6;
+    for(const [tier,k] of [['newer','win'],['peer','even'],['peer','even'],['higher','loss']])changeGrid(grid,'plus',tier,k);
+    storeDraft(grid); const resumed=recoveredDraft()`);
+  assert.equal(run('gridSummary(resumed)'), '4 of 6 rounds recorded');
+  run("changeGrid(resumed,'minus','peer','even');changeGrid(resumed,'undo');resumed.spars=3");
+  assert.throws(()=>run('buildSessionUpdate(resumed)'));
+  run("resumed.spars=null");
+  assert.equal(run('gridSummary(resumed)'), '4 recorded');
+  run("resumed.spars=6;const next=buildSessionUpdate(resumed);restoreBackup(prepareBackup(JSON.stringify(next)).data);const editGrid=newSessionDraft(resumed.saveId)");
+  assert.deepEqual(run('editGrid.rolls'),{newer:{win:1},peer:{even:2},higher:{loss:1}});
+  assert.equal(run('totals(state.sessions).rounds'),6);
+  assert.equal(run('state.taps.length'),0);
+  run("changeGrid(editGrid,'clear')");
+  assert.equal(run('recorded(editGrid.rolls)'),0);
+  assert.equal(run('recorded(state.sessions[0].rolls)'),4);
+  run("changeGrid(editGrid,'undo')");
+  assert.equal(run('recorded(editGrid.rolls)'),4);
+});
+
+test('old grid stays intact with unknown fields during separate note edits',()=>{
+  const {run}=boot({...v4,sessions:[{id:'a',date:'2026-09-30',rolls:{peer:{loss:1,retired:2},legacy:{win:8}}}]});
+  assert.deepEqual(run("buildSessionUpdate(newSessionDraft('a')).sessions[0].rolls"),run("state.sessions[0].rolls"));
+  assert.equal(run("recorded(state.sessions[0].rolls)"),1);
+});

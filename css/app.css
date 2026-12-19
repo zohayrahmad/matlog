@@ -904,3 +904,25 @@ button, input, select, summary, .text-action { touch-action: manipulation; }
 #screen-review .chart .axis-label { font-size: 11px; }
 #screen-review .section-head { align-items: center; }
 #screen-review .card, .report { overflow-wrap: anywhere; }
+
+/* Subjective round observations */
+.matrix { padding:10px 0; }
+.grid-total { font-weight:670; margin:0 0 8px; }
+.round-grid { display:grid; grid-template-columns:1.2fr repeat(3,1fr); gap:6px; align-items:center; text-align:center; }
+.round-grid b,.round-grid span { font-size:.76rem; line-height:1.2; }
+.round-grid span { color:var(--ink-2); }
+.round-grid b,.round-grid span:first-child { text-align:left; }
+.result-loss { --result:var(--amber); }
+.result-even { --result:var(--accent); }
+.result-win { --result:var(--green); }
+.round-grid button { display:flex; align-items:center; justify-content:space-evenly; border:1px solid var(--line); border-radius:10px; background:var(--surface); min-height:46px; font-weight:650; }
+.round-grid button[data-set=true] { color:var(--result); background:color-mix(in srgb,var(--result) 10%, var(--surface)); }
+.grid-options,.tier { display:flex; justify-content:space-between; align-items:center; margin:10px 0; gap:4px; }
+.grid-options [aria-pressed=true] { background:var(--ink); color:var(--bg); }
+.grid-options button:disabled { opacity:.45; }
+.tier { font-size:.8rem; }
+.tier b { font-size:.95rem; }
+.tier small,.caption { color:var(--ink-2); font-size:.81rem; }
+.result-track { height:8px; display:flex; border-radius:4px; overflow:hidden; }
+.result-track i { background:var(--result); }
+.round-report { margin:20px 0; }
