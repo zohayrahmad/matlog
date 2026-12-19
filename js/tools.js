@@ -93,6 +93,9 @@ function startDrill(id) {
 /* =========================================================
    COMPETITIONS
    ========================================================= */
+function validRulesLink(value){
+  try{return ['http:','https:'].includes(new URL(value).protocol);}catch{return false;}
+}
 function renderComps() {
   const up = state.comps.filter(c => c.date >= todayISO()).sort((a, b) => a.date.localeCompare(b.date));
   const past = state.comps.filter(c => c.date < todayISO()).sort((a, b) => b.date.localeCompare(a.date));
@@ -106,7 +109,7 @@ function renderComps() {
   };
   return `
     <div class="back-row"><button class="icon-btn" data-act="back" data-to="home" aria-label="Back">${ICON.back}</button><span class="eyebrow">Competition</span></div>
-    <h1 class="screen-title">Comps</h1>
+    <h1 class="screen-title">Competitions</h1>
     <p class="screen-sub">Upcoming events and match history.</p>
     ${rec.win + rec.loss ? `<div class="grid-3" style="margin-bottom:12px">
       <div class="stat"><div class="v">${rec.win}<span class="u">–${rec.loss}</span></div><div class="l">Record</div></div>
@@ -115,7 +118,7 @@ function renderComps() {
     <button class="btn accent block" data-act="comp-new" style="margin-bottom:14px">+ Add competition</button>
     ${up.length ? `<div class="gp-group">Upcoming</div>${up.map(row).join('')}` : ''}
     ${past.length ? `<div class="gp-group">Past</div>${past.map(row).join('')}` : ''}
-    ${!state.comps.length ? `<div class="empty-state"><div class="big">No comps yet</div>Add one and Mat Log builds your prep plan around the date.</div>` : ''}
+    ${!state.comps.length ? `<div class="empty-state"><div class="big">No comps yet</div>Add an event to pin a path and keep match notes.</div>` : ''}
   `;
 }
 
@@ -125,6 +128,7 @@ function renderComp() {
   const upcoming = c.date >= todayISO();
   const { days, idx } = compPhase(c);
   const lastW = c.weighIns[c.weighIns.length - 1];
+  const path=savedPath(c);
   const aGame = ['standing', 'cg-bottom', 'open-bottom', 'passing', 'mount-top', 'back-top'].map(id => {
     const p = GAMEPLAN_POSITIONS.find(x => x.id === id);
     const gp = state.gameplan[id] || { moves: [] };
@@ -141,7 +145,13 @@ function renderComp() {
     <div class="row" style="margin-bottom:12px"><button class="btn sm ghost" data-act="comp-edit" data-id="${c.id}">Edit details</button>
       <button class="btn sm accent" data-act="match-new">+ Log match</button></div>
 
-    ${upcoming ? `<details class="prep" ${ui.prepOpen === c.id ? 'open' : ''}><summary>Optional prep checklist · ${COMP_PHASES[idx].label}</summary>
+    <section class="event-plan">
+      ${c.reminder?`<div class="kicker">Reminder</div><h3>${escapeHtml(c.reminder)}</h3>`:''}
+      ${validRulesLink(c.rulesLink)?`<a href="${escapeHtml(c.rulesLink)}" target="_blank" rel="noopener noreferrer">Competition rules →</a>`:''}
+      ${path?homeRow('web-move','★ Pinned path',pathTitle(path),`data-id="${escapeHtml(path[0].id)}" data-pos="${path[0].from}"`):
+      homeRow('comp-edit',c.webPath?'Choose a replacement path':'Pin a path from your web',c.webPath?'The previous connection was removed.':'Optional event plan',`data-id="${escapeHtml(c.id)}"`)}
+    </section>
+    ${upcoming ? `<details class="prep"  ${ui.prepOpen === c.id ? 'open' : ''}><summary>Optional prep checklist · ${COMP_PHASES[idx].label}</summary>
       ${COMP_PHASES.map((ph, pi) => `
         <div class="card tight phase ${pi === idx ? 'now' : pi < idx ? 'past' : ''}">
           <div class="row between"><b>${ph.label}</b><span class="small muted">${pi === idx ? 'Now' : ph.minDays ? `${ph.minDays}+ days out` : 'The day'}</span></div>
@@ -151,21 +161,21 @@ function renderComp() {
             </button>`).join('') : `<div class="small muted" style="margin-top:4px">${ph.tasks.length} tasks unlock later</div>`}
         </div>`).join('')}</details>` : ''}
 
-    <div class="section-head"><h2>A-game</h2><button class="link" data-act="go-plan">Edit game plan</button></div>
+    <details class="ledger"><summary>Earlier game plans</summary><div class="section-head"><h2>A-game</h2><button class="link" data-act="go-plan">Edit game plan</button></div>
     <div class="card">
       ${aGame.map(a => `<div class="check"><span class="ic ${a.moves.length ? 's2' : 's0'}">${a.moves.length ? '✓' : ''}</span>
-        <span><b>${a.p.label}:</b> ${a.moves.length ? escapeHtml(a.moves.join(' → ')) : '<span class="muted">no go-to set</span>'}${a.note ? `<br><span class="small muted">${escapeHtml(a.note)}</span>` : ''}</span></div>`).join('')}
+        <span><b>${a.p.label}:</b> ${a.moves.length ? escapeHtml(a.moves.join(' · ')) : '<span class="muted">no go-to set</span>'}${a.note ? `<br><span class="small muted">${escapeHtml(a.note)}</span>` : ''}</span></div>`).join('')}
     </div>
 
-    <div class="section-head"><h2>Weight</h2></div>
+    </details><details class="ledger"><summary>Weigh-ins · ${c.weighIns.length}</summary>
     <div class="card">
       ${lastW ? `<div class="row between"><span>Latest: <b>${escapeHtml(lastW.kg)}kg</b> <span class="small muted">${formatShort(lastW.date)}</span></span>
         ${c.weightLimit ? `<span class="pill ${lastW.kg <= c.weightLimit ? 'st-4' : 'st-1'}">${lastW.kg <= c.weightLimit ? 'On weight' : `${(lastW.kg - c.weightLimit).toFixed(1)}kg over`}</span>` : ''}</div>` : '<div class="small muted">No weigh-ins yet.</div>'}
-      <div class="row" style="margin-top:10px"><input type="number" inputmode="decimal" step="0.1" id="weighIn" placeholder="kg" style="flex:1"><button class="btn sm ghost" data-act="weigh-add">Add</button></div>
+      <div class="row" style="margin-top:10px"><input type="number" inputmode="decimal" step="0.1" id="weighIn" aria-label="Weight in kilograms" placeholder="kg" style="flex:1"><button class="btn sm ghost" data-act="weigh-add">Add</button></div>
       ${c.weighIns.length > 1 ? `<div class="small muted" style="margin-top:8px">${c.weighIns.slice(-6).map(w => `${formatShort(w.date)}: ${w.kg}`).join(' · ')}</div>` : ''}
     </div>
 
-    <div class="section-head"><h2>Matches</h2><span class="small muted">${c.matches.length}</span></div>
+    </details><div class="section-head"><h2>Matches</h2><span class="small muted">${c.matches.length}</span></div>
     ${c.matches.length ? c.matches.map((m, i) => `
       <button class="list-row" data-act="match-edit" data-i="${i}">
         <span class="pill ${m.result === 'win' ? 'st-4' : 'st-1'}">${m.result === 'win' ? 'Won' : 'Lost'}</span>
@@ -178,7 +188,7 @@ function renderComp() {
 }
 
 function compSheetHTML() {
-  const d = draft;
+  const d = draft,paths=webPaths(),pinned=savedPath(d);
   return `
     <h2 class="sheet-title">${d.id ? 'Edit competition' : 'New competition'}</h2>
     <p class="sheet-sub">The prep plan counts down from the date.</p>
@@ -188,7 +198,14 @@ function compSheetHTML() {
       <label class="field"><div class="lbl">Weight limit (kg) <span class="opt">optional</span></div><input type="number" inputmode="decimal" step="0.1" data-bind="weightLimit" value="${escapeHtml(d.weightLimit)}"></label>
     </div>
     <label class="field"><div class="lbl">Division <span class="opt">optional</span></div><input type="text" data-bind="division" value="${escapeHtml(d.division)}" placeholder="e.g. Beginner, -77kg"></label>
-    <label class="field"><div class="lbl">Notes <span class="opt">optional</span></div><textarea data-bind="notes" placeholder="Ruleset, travel, goals…">${escapeHtml(d.notes)}</textarea></label>
+    <label class="field"><div class="lbl">Rules link</div><input type="url" data-bind="rulesLink" value="${escapeHtml(d.rulesLink||'')}" placeholder="https://"></label>
+    <label class="field"><div class="lbl">Reminder</div><input type="text" data-bind="reminder" value="${escapeHtml(d.reminder||'')}" placeholder="One cue for the day"></label>
+    <label class="field"><div class="lbl">Pinned Move Web path</div><select id="pinPath">
+      <option value="">${paths.length?'None':'Save a connection in Game first'}</option>
+      ${d.webPath&&!pinned?'<option selected value="keep">Previous link unavailable</option>':''}
+      ${paths.map((path,i)=>`<option value="${i}" ${pinned&&path.length===pinned.length&&path.every((e,j)=>sameEdge(e,pinned[j]))?'selected':''}>${escapeHtml(pathTitle(path))}</option>`).join('')}
+    </select></label>
+    <label class="field"><div class="lbl">Notes <span class="opt">optional</span></div><textarea data-bind="notes" placeholder="Travel, goals…">${escapeHtml(d.notes)}</textarea></label>
     <div class="sheet-actions">
       <button type="button" class="btn ghost" data-act="sheet-close">Cancel</button>
       <button type="button" class="btn accent" data-act="comp-save">Save</button>
@@ -204,9 +221,9 @@ function matchSheetHTML() {
       <button type="button" class="feel-opt ${d.result === 'win' ? 'on' : ''}" data-act="d-set" data-k="result" data-v="win"><div class="t">Won</div></button>
       <button type="button" class="feel-opt ${d.result === 'loss' ? 'on' : ''}" data-act="d-set" data-k="result" data-v="loss"><div class="t">Lost</div></button>
     </div></div>
-    <div class="field"><div class="lbl">How</div><div class="chips">${MATCH_METHODS.map(m => chip(m.label, d.method === m.id, `data-act="d-set" data-k="method" data-v="${m.id}"`)).join('')}</div></div>
+    <div class="field"><div class="lbl">Method · optional</div><div class="chips">${MATCH_METHODS.map(m => chip(m.label, d.method === m.id, `data-act="d-set" data-k="method" data-v="${m.id}"`)).join('')}</div></div>
     ${d.method === 'sub' ? `<div class="field"><div class="lbl">Submission</div><div class="chips">${COMMON_SUBS.map(c => chip(c.label, d.sub === c.id, `data-act="d-set" data-k="sub" data-v="${c.id}"`, d.result === 'win' ? 'on-green' : 'on-accent')).join('')}</div></div>` : ''}
-    ${d.method === 'points' || d.method === 'decision' ? `<label class="field"><div class="lbl">Score <span class="opt">optional</span></div><input type="text" data-bind="score" value="${escapeHtml(d.score)}" placeholder="e.g. 4-2"></label>` : ''}
+    <label class="field"><div class="lbl">Points · optional</div><input type="text" data-bind="score" value="${escapeHtml(d.score)}" placeholder="e.g. 4-2"></label>
     <label class="field"><div class="lbl">Opponent <span class="opt">optional</span></div><input type="text" data-bind="opponent" value="${escapeHtml(d.opponent)}"></label>
     <label class="field"><div class="lbl">One lesson</div><textarea data-bind="notes" placeholder="What decided it? What would you do differently?">${escapeHtml(d.notes)}</textarea></label>
     <div class="sheet-actions">

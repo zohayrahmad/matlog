@@ -1238,3 +1238,34 @@ button, input, select, summary, .text-action { touch-action: manipulation; }
 .length-actions button {font-size:.79rem;}
 #liveCalc:not(:empty) {margin-top:10px;font-size:.84rem;color:var(--accent);font-weight:610;}
 
+
+.live-block,.series-link,.report-stats {width:100%;text-align:left;border:0;background:none;padding:0;}
+.live-block {display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--accent-soft);color:var(--accent);padding:14px;border-radius:16px;font-size:.81rem;}
+.live-block span:nth-child(2){text-align:right;margin-left:auto;}
+.live-block b {display:block;font-size:1.38rem;line-height:1.2;letter-spacing:-.045em;}
+.live-block small {display:block;color:var(--ink-2);font-size:.74rem;}
+.live-block svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;flex-shrink:0;}
+.development-review {margin:14px 0;border-bottom:1px solid var(--line);}
+.development-review summary {font-size:.85rem;}
+.report-stats span {display:grid;font-size:.8rem;}
+.analysis-view .scope {margin:14px 0 18px;gap:2px;}
+.analysis-view .scope select {font-size:.8rem;max-width:102px;font-weight:630;padding:6px;min-height:44px;}
+.analysis-view .scope button {font-size:.79rem;}
+.analysis-view h3,.career h3 {font-size:1.15rem;margin:22px 0 8px;letter-spacing:-.03em;}
+.analysis-view .grid-2 {font-size:.82rem;}
+.analysis-view .grid-2 .bench-top {border-bottom:1px solid var(--line);padding:8px 0;}
+.year-plot {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;}
+.year-plot button {display:flex;min-height:48px;flex-direction:column;align-items:center;justify-content:end;background:none;border:none;font-size:.75rem;font-weight:600;color:var(--ink-2);}
+.year-plot i {display:block;margin:4px auto;width:100%;border-radius:5px;background:var(--cobalt);min-height:2px;}
+.level-strip {display:flex;gap:12px;align-items:baseline;justify-content:space-between;margin-top:20px;font-size:.95rem;}
+.level-strip span {font-size:2rem;font-weight:630;letter-spacing:-.055em;}
+.career progress {display:block;width:100%;accent-color:var(--accent);height:11px;}
+.achievements {display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:16px;}
+.achievements span {color:var(--ink-2);background:var(--surface-2);padding:12px;border-radius:12px;font-size:.81rem;font-weight:560;}
+.achievements .earned {color:var(--jade);background:var(--green-soft);}
+.event-plan {margin:18px 0;overflow-wrap:anywhere;}
+.event-plan h3 {margin:4px 0 12px;}
+.event-plan a {display:inline-flex;min-height:44px;align-items:center;color:var(--accent);font-weight:600;}
+#pinPath {width:100%;min-width:0;}
+@media(min-width:560px){.year-plot{grid-template-columns:repeat(12,minmax(0,1fr));}}
+

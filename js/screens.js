@@ -332,6 +332,7 @@ function trainingReviewHTML() {
 
   return `
 
+    ${homeRow('analytics','Training analytics','30 days · 90 days · Lifetime · Wrapped')}
     <div class="seg" style="margin-bottom:12px">
       <button class="${ui.reviewMode === 'week' ? 'on' : ''}" data-act="review-mode" data-v="week">Week</button>
       <button class="${ui.reviewMode === 'month' ? 'on' : ''}" data-act="review-mode" data-v="month">Month</button>
@@ -350,11 +351,12 @@ function trainingReviewHTML() {
     <p class="period-caption">No-gi${current.count < r.cur.count ? ` · ${current.count} of ${r.cur.count} logs confirmed` : ''}
       ${current.count ? ` · Time in ${current.timed}/${current.count} · Rounds in ${current.counted}/${current.count}` : ''}
     </p>
+    ${developmentReview(periodStats(r.from,r.to))}
     ${feelings.length ? `<p class="period-caption">Latest roll feel · ${ROLL_FEELS[feelings[0].rollFeel]} on ${formatShort(feelings[0].date)} · ${feelings.length}/${current.count} rated</p>` : ''}
     ${r.previous ? `<p class="period-caption">Previous ${ui.reviewMode} · ${r.previous.count} of ${r.prev.count} logs confirmed no-gi</p>` : ''}
     <section class="home-block">
       <div class="home-title"><h2>Sessions per week</h2><span>No-gi · 12 weeks</span></div>
-      ${series.some(s=>s.sessions) ? weekBarsSVG(series) : '<p class="period-caption">No confirmed sessions in these weeks.</p>'}
+      ${series.some(s=>s.sessions) ? `<button class="series-link" data-act="period-logs" data-from="${addDays(weekStart(isCurrent?todayISO():addDays(r.to,-1)),-77)}" data-to="${r.to}" aria-label="View source sessions">${weekBarsSVG(series)}</button>` : '<p class="period-caption">No confirmed sessions in these weeks.</p>'}
     </section>
 
     ${r.tags.length ? `<div class="card"><div class="card-title">Struggles · ${r.eligible} eligible logs</div>

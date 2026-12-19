@@ -14,6 +14,7 @@ function rerenderSheet() {
 const ACTIONS = {
   ...JOURNEY_ACTIONS,
   ...routeActions(),
+  ...careerActions(),
   ...intelligenceActions(),
   ...HOME_ACTIONS,
   /* navigation */
@@ -41,7 +42,9 @@ const ACTIONS = {
 
   /* generic draft edits */
   'd-set': el => {
+    const before=draft[el.dataset.k];
     draft[el.dataset.k] = el.dataset.num ? Number(el.dataset.v) : el.dataset.v;
+    if(draft.kind==='match'&&el.dataset.k==='method'&&before===el.dataset.v)draft.method='';
     rerenderSheet();
   },
   'd-toggle': el => {
@@ -267,13 +270,17 @@ const ACTIONS = {
   'comp-open': el => { ui.compId = el.dataset.id; show('comp'); },
   'comp-edit': el => {
     const c = state.comps.find(x => x.id === el.dataset.id);
-    draft = { kind: 'comp', id: c.id, name: c.name, date: c.date, division: c.division || '', weightLimit: c.weightLimit || '', notes: c.notes || '' };
+    draft = { kind: 'comp', id: c.id, name: c.name, date: c.date, division: c.division || '', rulesLink:c.rulesLink||'',reminder:c.reminder||'',webPath:c.webPath, weightLimit: c.weightLimit || '', notes: c.notes || '' };
     openSheet(compSheetHTML());
   },
   'comp-save': () => {
     const d = draft;
     if (!d.name.trim() || !d.date) { toast('Name and date needed'); return; }
     const fields = { name: d.name.trim(), date: d.date, division: d.division.trim(), weightLimit: Number(d.weightLimit) || null, notes: d.notes.trim() };
+    const link=(d.rulesLink||'').trim();
+    if(link&&!validRulesLink(link))return toast('Use an http or https rules link');
+    const pin=$('#pinPath').value;
+    Object.assign(fields,{rulesLink:link,reminder:(d.reminder||'').trim(),webPath:pin===''?null:pin==='keep'?d.webPath:webPaths()[Number(pin)]});
     if (d.id) Object.assign(state.comps.find(c => c.id === d.id), fields);
     else { const id = 'comp_' + Date.now(); state.comps.push({ id, ...fields, matches: [], weighIns: [], done: {} }); ui.compId = id; }
     if (!save()) return; closeSheet(); show('comp');
@@ -291,13 +298,13 @@ const ACTIONS = {
   },
   'weigh-add': () => {
     const kg = Number($('#weighIn').value);
-    if (!kg) { toast('Enter a weight'); return; }
+    if (!(kg>0)) { toast('Enter a weight'); return; }
     const c = state.comps.find(x => x.id === ui.compId);
     c.weighIns = c.weighIns.filter(w => w.date !== todayISO());
     c.weighIns.push({ date: todayISO(), kg });
     if (!save()) return; renderScreen();
   },
-  'match-new': () => { draft = { kind: 'match', i: null, result: 'win', method: 'sub', sub: null, score: '', opponent: '', notes: '' }; openSheet(matchSheetHTML()); },
+  'match-new': () => { draft = { kind: 'match', i: null, result: '', method: '', sub: null, score: '', opponent: '', notes: '' }; openSheet(matchSheetHTML()); },
   'match-edit': el => {
     const m = state.comps.find(x => x.id === ui.compId).matches[Number(el.dataset.i)];
     draft = { kind: 'match', i: Number(el.dataset.i), result: m.result, method: m.method, sub: m.sub || null, score: m.score || '', opponent: m.opponent || '', notes: m.notes || '' };
@@ -306,6 +313,7 @@ const ACTIONS = {
   'match-save': () => {
     const c = state.comps.find(x => x.id === ui.compId);
     const d = draft;
+    if(!d.result)return toast('Select a match result');
     const m = { ...(c.matches[d.i] || {}), result: d.result, method: d.method, sub: d.method === 'sub' ? d.sub : null, score: d.score.trim(), opponent: d.opponent.trim(), notes: d.notes.trim() };
     if (d.i != null) c.matches[d.i] = { ...c.matches[d.i], ...m }; else c.matches.push(m);
     if (!save()) return; closeSheet(); toast('Match saved'); renderScreen();

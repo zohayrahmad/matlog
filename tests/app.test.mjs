@@ -985,3 +985,53 @@ test('explicit zero and unknown live time differ, legacy length survives backfil
   assert.equal(run('usualLength()'),275);
   assert.throws(()=>run("state.sessions[0].roundTiming.seconds=-1;validateBackup(state)"));
 });
+
+test('career XP has stable check, event and log identities through duplicate edits, restore and reset',()=>{
+  const {run}=coachingApp(2);
+  run("state.sessions[0].liveMoves=['g13','g13','g2'];state.sessions[1].liveMoves=['g2'];state.comps.push({id:'one',date:todayISO(),matches:[{result:'loss'},{result:'win'}]})");
+  assert.equal(run('careerStats().xp'),70);
+  run("state=withRating(state,'g13',2);state=withRating(state,'g13',3);state=withRating(state,'g13',0);state=withRating(state,'g13',3);restoreBackup(prepareBackup(JSON.stringify(state)).data)");
+  assert.equal(run('careerStats().xp'),70);
+  assert.equal(run('careerStats().awards.filter(a=>a.move).length'),1);
+  run("state.sessions[0].notes='Changed';state.comps[0].matches=[];state.routeBook={edges:STARTERS}");
+  assert.equal(run('careerStats().xp'),40);
+  run("state.sessions=[];state=withRating(state,'g13',0)");
+  assert.equal(run('careerStats().xp'),20);
+});
+
+test('undated inventory, unconfirmed credit, corrections and undo cannot farm XP',()=>{
+  const {run}=coachingApp(0);
+  run("state.moves.g13.state=4;state=withRating(state,'e1',4);state=withRating(state,'st5',2);state=withRating(state,'st5',3);state=withRating(state,'e4',2);state=withRating(state,'e4',3,{correction:true})");
+  assert.equal(run('careerStats().xp'),0);
+  run("state=withRating(state,'e5',2);state=withRating(state,'e5',3)");
+  assert.equal(run('careerStats().xp'),20);
+  run("undoRating(ratingHistory('e5').at(-1))");
+  assert.equal(run('careerStats().xp'),0);
+});
+
+test('reviews, rolling totals, annual recap and career share no-gi source records',()=>{
+  const {run}=coachingApp(6);
+  run(`state.sessions[0].discipline='gi';state.sessions[1].discipline='unknown';
+    for(const s of state.sessions){s.spars=3;s.minutes=90;s.sparMins=5;s.worked=['sweeps'];s.liveMoves=['g13','g2']}
+    state.sessions[2].roundsPartial=true;state.sessions[3].sparMins=null;
+    state.taps=[{id:'t',dir:'in',date:state.sessions[0].date,sessionId:state.sessions[0].id,sub:'rnc'}];
+    const report=periodStats('2026-01-01','2027-01-01')`);
+  assert.equal(run('report.volume.hours'),6);
+  assert.equal(run('report.live.seconds'),2700);
+  assert.equal(run('report.live.full'),2);
+  assert.equal(run('report.taps.inCount'),0);
+  assert.equal(run('report.branches[0][1]'),4);
+  assert.equal(run('report.strengths[0][1]'),4);
+  assert.equal(run('careerStats().days'),4);
+  assert.equal(run("periodStats(reportRange('30').from,reportRange('30').to).live.seconds"),2700);
+});
+
+test('competition references only current saved paths, upcoming coach uses them and they confer no points',()=>{
+  const {run}=coachingApp(0);
+  run("state.routeBook=linkedBook(routeBook(),STARTERS[4],STARTERS[1]);state.comps=[{id:'c',date:todayISO(),name:'Open',matches:[],webPath:webPaths()[0]}]");
+  assert.match(run("coachFindings().find(x=>x.compId==='c').suggestion"),/Knee cut/);
+  assert.equal(run('careerStats().xp'),0);
+  assert.equal(run('development().coverage'),0);
+  run("state.routeBook=editedRoutes(routeBook(),null,1,true)");
+  assert.equal(run('!!savedPath(state.comps[0])'),false);
+});

@@ -103,6 +103,7 @@ function renderLog() {
     <div class="journey-layout"><div><div class="journey-calendar">${journeyMonthHTML(month)}</div>
     <div class="journey-links">
       <button class="text-action" data-act="go" data-to="comps">${ICON.trophy} Competitions</button>
+      <button class="text-action" data-act="career">Career</button>
       <button class="text-action" data-act="rank-history">${beltSwatch()} Belt history</button>
     </div>
     </div><div><label class="library-search">

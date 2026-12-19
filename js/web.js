@@ -99,5 +99,5 @@ function pathTitle(path){
   return [webPositions()[path[0].from],...path.flatMap(e=>[routeName(e),webPositions()[e.to]])].join(' → ');
 }
 function savedPath(c){
-  return c?.webPath&&webPaths().find(path=>path.length===c.webPath.length&&path.every((e,i)=>sameEdge(e,c.webPath[i])));
+  return Array.isArray(c?.webPath)&&webPaths().find(path=>path.length===c.webPath.length&&path.every((e,i)=>c.webPath[i]&&sameEdge(e,c.webPath[i])));
 }

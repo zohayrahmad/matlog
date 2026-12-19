@@ -155,7 +155,7 @@ function coachFindings(today = todayISO()) {
       suggestion:next.level?'Review this stage after a chance to try it live.':'Choose a familiar technique to fill this gap in your assessment.',weight:54});
   }
   const book=routeBook();
-  const star=book.favourite;
+  const star=book.favourite||book.edges.find(e=>e.star&&routeGap(e.to,book.edges))?.to;
   if (star && routeGap(star,book.edges)) {
     const gap=routeGap(star,book.edges);
     add({id:'map/'+star,group:'routes',title:webPositions()[star],mapPos:star,refs:[star+'/'+gap.goal],
@@ -173,9 +173,10 @@ function coachFindings(today = todayISO()) {
   if (comp && daysBetween(today,comp.date) >= 0 && daysBetween(today,comp.date) <= 7) {
     const pin = route ? favourite : GAMEPLAN_POSITIONS.find(p => state.gameplan[p.id]?.moves?.some(moveById));
     const move = pin && state.gameplan[pin.id].moves.map(moveById).find(Boolean);
-    add({ id:'comp/' + comp.id, group:'practice', title:comp.name, compId:comp.id, posId:pin?.id,
+    const path=savedPath(comp);
+    add({ id:'comp/' + comp.id, group:'practice', title:comp.name, compId:comp.id, mapPos:path?.[0]?.from,posId:path?undefined:pin?.id,
       date:comp.date, refs:[comp.id + '/' + comp.date], evidence:'Competition · ' + ratingDate(comp.date),
-      suggestion: move ? `Rehearse your saved route from ${pin.label.toLowerCase()} into ${move.name}.` :
+      suggestion:path?'Rehearse '+pathTitle(path)+(comp.reminder?' · '+comp.reminder:''):move ? `Rehearse your saved route from ${pin.label.toLowerCase()} into ${move.name}.` :
         'Choose a familiar opening from your game plan.', weight:94 });
   }
 
@@ -222,7 +223,8 @@ function coachFindings(today = todayISO()) {
 
   // A specific submission and a generic defence tag may describe the same logs.
   const specific = items.filter(i => i.id.startsWith('tap/'));
-  return items.filter(i => i.id !== 'difficulty/sub-defence' || i.pinned || i.followUp ||
+  const coveredAreas=new Set(items.filter(i=>i.group==='patterns'||i.group==='progress').map(i=>i.moveId&&byCheck(evidenceLink(i.moveId).key)?.area));
+  return items.filter(i=>i.pinned||i.area==null||!coveredAreas.has(i.area)).filter(i => i.id !== 'difficulty/sub-defence' || i.pinned || i.followUp ||
     !specific.some(t => i.refs.every(id => t.refs.includes(id)))).sort((a,b) => Number(b.pinned) - Number(a.pinned) || Number(b.priority) - Number(a.priority)
     || b.weight - a.weight || b.date.localeCompare(a.date) || a.id.localeCompare(b.id));
 }
