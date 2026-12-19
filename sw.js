@@ -1,12 +1,12 @@
 /* Mat Log service worker.
    App files are network-first: online you always get the latest version,
-   offline you get the last cached copy. Fonts are cache-first.
+   offline you get the last cached copy.
    Your training data lives in localStorage and is never touched here. */
-const CACHE = 'matlog-v5';
+const CACHE = 'matlog-v6';
 const CORE = [
-  './', './index.html', './manifest.webmanifest', './css/app.css?v=5',
-  './js/data.js?v=5', './js/store.js?v=5', './js/analytics.js?v=5', './js/charts.js?v=5',
-  './js/ui.js?v=5', './js/screens.js?v=5', './js/tools.js?v=5', './js/main.js?v=5',
+  './', './index.html', './manifest.webmanifest', './css/app.css?v=6',
+  './js/data.js?v=6', './js/store.js?v=6', './js/analytics.js?v=6', './js/charts.js?v=6',
+  './js/ui.js?v=6', './js/screens.js?v=6', './js/tools.js?v=6', './js/main.js?v=6',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon.svg',
 ];
 
@@ -42,20 +42,4 @@ self.addEventListener('fetch', e => {
     );
     return;
   }
-
-  // third-party (fonts): cache-first, refresh in the background
-  e.respondWith(
-    caches.match(req).then(cached => {
-      const network = fetch(req)
-        .then(res => {
-          if (res.ok || res.type === 'opaque') {
-            const copy = res.clone();
-            caches.open(CACHE).then(c => c.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
-  );
 });

@@ -8,7 +8,9 @@
 const $ = (sel, root = document) => root.querySelector(sel);
 const ui = {
   screen: 'home',
-  skillsTab: 'plan',
+  skillsTab: 'library',
+  libStage: 'all',
+  libraryScroll: 0,
   libFilter: 'all',
   libSearch: '',
   logSearch: '',
@@ -45,25 +47,59 @@ function toast(msg, action) {
   t.innerHTML = escapeHtml(msg) + (action ? ` <button class="toast-btn" id="toastAct">${escapeHtml(action.label)}</button>` : '');
   t.classList.toggle('has-action', !!action);
   t.classList.add('show');
-  if (action) $('#toastAct').onclick = e => { e.stopPropagation(); t.classList.remove('show'); action.fn(); };
+  if (action) $('#toastAct').onclick = e => { e.stopPropagation(); t.classList.remove('show'); t.replaceChildren(); action.fn(); };
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => t.classList.remove('show'), action ? 5000 : 2000);
+  toast._t = setTimeout(() => { t.classList.remove('show'); t.replaceChildren(); }, action ? 5000 : 2000);
 }
 
 function applyTheme() {
   const t = state.settings.theme;
   if (t === 'auto') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', t);
+  document.querySelectorAll('meta[name="theme-color"]').forEach(meta => {
+    const dark = t === 'dark' || (t === 'auto' && meta.media.includes('dark'));
+    meta.content = dark ? '#0d0e10' : '#f7f7f5';
+  });
 }
 
-function show(screen) {
+function show(screen, fromBack = false) {
+  if (ui.screen === 'skills' && $('#screen-skills.active #libList')) ui.libraryScroll = window.scrollY;
+  const plan = ui.skillsTab === 'plan';
+  const route = { screen, plan };
+  if (!fromBack && !closingSheet) {
+    if (!history.state?.screen) history.replaceState(route, '');
+    else if (history.state.screen !== screen || history.state.plan !== plan) history.pushState(route, '');
+  }
   ui.screen = screen;
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + screen));
-  const tab = ['progress', 'comps', 'comp', 'report'].includes(screen) ? 'home' : screen;
-  document.querySelectorAll('nav.tabs [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  const tab = ['progress', 'report'].includes(screen) ? 'review' : ['comps', 'comp'].includes(screen) ? 'log' : screen;
+  document.querySelectorAll('nav.tabs [data-tab]').forEach(b => {
+    b.classList.toggle('on', b.dataset.tab === tab);
+    if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page');
+    else b.removeAttribute('aria-current');
+  });
   renderScreen(screen);
-  window.scrollTo(0, 0);
+  window.scrollTo(0, screen === 'skills' && !plan ? ui.libraryScroll : 0);
 }
+
+let closingSheet = false;
+history.scrollRestoration = 'manual';
+window.addEventListener('popstate', e => {
+  if (startupError) return;
+  if (closingSheet) {
+    closingSheet = false;
+    if (ui.screen !== e.state?.screen) history.pushState({ screen: ui.screen, plan: ui.skillsTab === 'plan' }, '');
+    return;
+  }
+  if ($('#sheetBg').classList.contains('open')) {
+    if (!canLeaveMove()) { history.pushState({ ...history.state, sheet: true }, ''); return; }
+    closeSheet(true, true);
+    return;
+  }
+  const route = e.state || {};
+  ui.skillsTab = route.plan ? 'plan' : 'library';
+  show(route.screen || 'home', true);
+});
 
 function renderScreen(screen = ui.screen) {
   renderHeader();
@@ -75,10 +111,20 @@ function renderScreen(screen = ui.screen) {
 function save() { return saveState(); }
 
 /* ---------- sheet ---------- */
+let sheetTrigger;
 function openSheet(html) {
+  if (!$('#sheetBg').classList.contains('open')) {
+    sheetTrigger = document.activeElement;
+    history.pushState({ ...history.state, sheet: true }, '');
+    $('.app').inert = $('nav.tabs').inert = true;
+    $('#toast').classList.remove('show');
+    $('#toast').replaceChildren();
+  }
   $('#sheetBody').innerHTML = html;
   $('#sheetBg').classList.add('open');
   $('.sheet').scrollTop = 0;
+  $('.sheet').setAttribute('aria-label', $('.sheet-title')?.textContent || 'Mat Log');
+  $('.sheet').focus({ preventScroll: true });
   document.body.style.overflow = 'hidden';
 }
 function refreshSheet(html) {
@@ -93,7 +139,14 @@ function refreshSheet(html) {
     if (el) { el.focus(); if (el.setSelectionRange && el.type === 'text') el.setSelectionRange(el.value.length, el.value.length); }
   }
 }
-function closeSheet() {
+function closeSheet(force = false, fromBack = false) {
+  if (!force && !canLeaveMove()) return;
+  if (!fromBack && history.state?.sheet) {
+    closingSheet = true;
+    history.back();
+  }
+  $('.app').inert = $('nav.tabs').inert = false;
+  sheetTrigger?.focus({ preventScroll: true });
   $('#sheetBg').classList.remove('open');
   document.body.style.overflow = '';
   if (draft?.voice?.listening) stopVoice();
@@ -129,18 +182,11 @@ function renderHeader() {
 /* =========================================================
    HOME
    ========================================================= */
-function greeting() {
-  const h = new Date().getHours();
-  return h < 12 ? 'Morning' : h < 18 ? 'Afternoon' : 'Evening';
-}
-
 function heroCard(r, { link = true } = {}) {
-  const nb = nextBelt();
-  const goal = nb ? nb.id : 'black';
   return `
-    <button class="hero goal-${goal}" ${link ? 'data-act="go" data-to="progress"' : ''}>
+    <${link ? 'button' : 'div'} class="hero" ${link ? 'data-act="go" data-to="progress"' : ''}>
       <div class="hero-body">
-        ${ringSVG(r.pct, { size: 108, label: r.pct == null ? '—' : r.pct + '%' })}
+        ${ringSVG(r.pct, { size: 78, stroke: 7, color: 'var(--accent)', track: 'var(--track)', label: r.pct == null ? '—' : r.pct + '%' })}
         <div>
           <div class="eyebrow">Legacy assessment</div>
           <div class="hero-stage">${r.pct == null ? 'No score yet' : r.stage.label}</div>
@@ -151,7 +197,7 @@ function heroCard(r, { link = true } = {}) {
         <span>${r.hours.toFixed(0)}h on the mat · ${r.sessions} sessions</span>
         ${link ? '<span>Details ›</span>' : ''}
       </div>
-    </button>`;
+    </${link ? 'button' : 'div'}>`;
 }
 
 function weekCard() {
@@ -224,31 +270,24 @@ function renderHome() {
     : 'Let\'s get your first session in.';
 
   const welcome = state.sessions.length ? '' : `
-    <div class="card">
-      <div class="card-title">Welcome</div>
-      <p class="small" style="margin:0 0 12px; color:var(--ink-2)">Moving from another device or an older copy of Mat Log? Restore your backup file and everything comes back.</p>
+    <div class="welcome">
       <div class="grid-2">
         <button class="btn sm accent" data-act="restore">Restore backup</button>
         <button class="btn sm ghost" data-act="log-new">Log first session</button>
       </div>
     </div>`;
 
-  const newMoves = !state.seen.newMovesV3 && r.unratedNew > 0 && state.sessions.length ? `
-    <button class="banner" data-act="rate-new">
-      <div style="flex:1"><div class="t">${r.unratedNew} blue-belt core moves added</div>
-      <div class="s">Submission defence and guard retention now count towards readiness. Rate them for an accurate score.</div></div>
-      <span class="chev">${ICON.chev}</span>
-    </button>` : '';
-
   return `
     <div class="eyebrow" style="margin-top:4px">${formatDate(todayISO(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-    <h1 class="screen-title">${greeting()}</h1>
+    <h1 class="screen-title">${escapeHtml(state.profile.name || 'Training overview')}</h1>
     <p class="screen-sub">${sub}</p>
     ${welcome}
-    ${newMoves}
+    <button class="home-moves" data-act="update-moves">
+      <span>Update moves</span><span>${getAllMoves().filter(m => moveState(m.id) > 0).length} assessed ${ICON.chev}</span>
+    </button>
     ${compHomeCard()}
-    ${heroCard(r)}
     ${weekCard()}
+    ${heroCard(r)}
     ${rampCard()}
     ${toolsHTML()}
 

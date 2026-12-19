@@ -142,6 +142,7 @@ function validateBackup(d) {
   }
   for (const [id, m] of Object.entries(d.moves)) {
     check(validId(id) && isRecord(m) && validLevel(m.state), 'move rating');
+    validateRatings(id, m);
     for (const key of ['link', 'notes']) check(m[key] == null || typeof m[key] === 'string', 'move ' + key);
   }
   for (const m of d.customMoves || []) check(typeof m.name === 'string' && typeof m.cat === 'string', 'custom move');
@@ -309,3 +310,66 @@ function moveById(id) { return getAllMoves().find(m => m.id === id); }
 function moveState(id) { return state.moves[id]?.state ?? 0; }
 function beltInfo(id = state.belt) { return BELTS.find(b => b.id === id) || BELTS[0]; }
 function nextBelt() { return BELTS[BELTS.findIndex(b => b.id === state.belt) + 1] || null; }
+
+/* Manual assessments. The current value stays in moves[id].state. An absent
+   history means an undated baseline, never a fabricated event at import. */
+function ratingKind(from, to, correction) {
+  if (correction) return 'correction';
+  if (!to) return 'reset';
+  if (!from) return 'assessment';
+  return to > from ? 'progress' : 'reassessment';
+}
+
+function validateRatings(id, move) {
+  if (!('ratingHistory' in move)) return;
+  check(Array.isArray(move.ratingHistory), 'rating history');
+  let previous;
+  for (const change of move.ratingHistory) {
+    check(isRecord(change) && change.moveId === id && validDate(change.date)
+      && validLevel(change.from) && validLevel(change.to) && change.from !== change.to
+      && (previous === undefined || previous === change.from)
+      && change.kind === ratingKind(change.from, change.to, change.kind === 'correction')
+      && ['manual', 'session'].includes(change.source)
+      && (change.sessionId == null || validId(change.sessionId)), 'rating change');
+    previous = change.to;
+  }
+  check(previous === undefined || previous === move.state, 'current rating');
+}
+
+// Pure so a future session save can commit its explicit ratings in the same write.
+function withRating(data, id, to, { correction = false, sessionId = null, date = todayISO() } = {}) {
+  check(Object.hasOwn(data.moves, id) && validLevel(to) && validDate(date), 'rating');
+  const move = data.moves[id];
+  const from = move.state;
+  if (from === to) return data;
+  const change = {
+    moveId: id, from, to, date, kind: ratingKind(from, to, correction),
+    source: sessionId == null ? 'manual' : 'session',
+    ...(sessionId == null ? {} : { sessionId }),
+  };
+  const updated = { ...move, state: to, ratingHistory: [...(move.ratingHistory || []), change] };
+  return { ...data, moves: { ...data.moves, [id]: updated } };
+}
+
+function ratingHistory(id) { return state.moves[id]?.ratingHistory || []; }
+
+function commitAssessment(next) {
+  if (next === state) return;
+  writeState(next);
+  state = next;
+}
+
+// Undo retracts the last entry instead of recording an opposite achievement.
+// A stale toast must never undo a newer assessment or a restored record.
+function undoRating(change) {
+  if (!change || ratingHistory(change.moveId).at(-1) !== change) return false;
+  const id = change.moveId;
+  const move = { ...state.moves[id], state: change.from, ratingHistory: ratingHistory(id).slice(0, -1) };
+  commitAssessment({ ...state, moves: { ...state.moves, [id]: move } });
+  return true;
+}
+
+function saveMoveDetails(id, notes, link) {
+  const move = { ...state.moves[id], notes, link };
+  commitAssessment({ ...state, moves: { ...state.moves, [id]: move } });
+}

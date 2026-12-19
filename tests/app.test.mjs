@@ -320,3 +320,63 @@ test('legacy assessment excludes unknowns, separates coverage, and keeps the liv
   assert.equal(app.run("countAt(['e1', 'e2'], 4)"), 1);
   assert.equal(boot(v4).run('calcReadiness().sessions'), 2);
 });
+
+test('manual ratings are independent, with undated baselines and no false improvements', () => {
+  const app = boot(v4);
+  const initial = app.run('state');
+  assert.deepEqual(app.run("ratingHistory('st7')"), []);
+  app.run("commitAssessment(withRating(state, 'e1', 3))");
+  assert.deepEqual(app.run("ratingHistory('e1')"), [
+    { moveId: 'e1', from: 0, to: 3, date: '2026-10-04', kind: 'assessment', source: 'manual' },
+  ]);
+  app.run("commitAssessment(withRating(state, 'e1', 3)); saveMoveDetails('e1', 'Cue', 'https://example.org/')");
+  assert.equal(app.run("ratingHistory('e1').length"), 1);
+  app.run("commitAssessment(withRating(state, 'e1', 4, {correction:true}))");
+  app.run("commitAssessment(withRating(state, 'e1', 2))");
+  app.run("commitAssessment(withRating(state, 'e1', 3))");
+  app.run("commitAssessment(withRating(state, 'e1', 0))");
+  assert.deepEqual(app.run("ratingHistory('e1').map(c => c.kind)"),
+    ['assessment', 'correction', 'reassessment', 'progress', 'reset']);
+  assert.equal(app.run("moveState('e1')"), 0);
+  assert.equal(app.run("undoRating(ratingHistory('e1')[1])"), false);
+  assert.equal(app.run("undoRating(ratingHistory('e1').at(-1))"), true);
+  assert.equal(app.run("moveState('e1')"), 3);
+  assert.equal(app.run("state.moves.e1.notes"), 'Cue');
+  assert.equal(app.run("state.moves.e1.link"), 'https://example.org/');
+  assert.equal(app.run("ratingHistory('e1').length"), 4);
+  assert.deepEqual(app.run('state.sessions'), initial.sessions);
+  assert.deepEqual(app.run('state.taps'), initial.taps);
+});
+
+test('rating history survives reload and restore without inventing events or losing references', () => {
+  const app = boot(v4);
+  app.run("commitAssessment(withRating(state, 'cm_7', 3, {sessionId:'b', date:'2026-09-29'}))");
+  app.run("commitAssessment(withRating(state, 'cm_7', 4))");
+  const raw = app.store.matlog_v1;
+  const reloaded = loadApp(app.store, NOW);
+  assert.deepEqual(reloaded.run("ratingHistory('cm_7')"), [
+    { moveId: 'cm_7', from: 2, to: 3, date: '2026-09-29', kind: 'progress', source: 'session', sessionId: 'b' },
+    { moveId: 'cm_7', from: 3, to: 4, date: '2026-10-04', kind: 'progress', source: 'manual' },
+  ]);
+  const fresh = loadApp({}, NOW);
+  fresh.run('restoreBackup(prepareBackup(' + JSON.stringify(raw) + ').data)');
+  assert.equal(fresh.run('JSON.stringify(state)'), raw);
+  assert.equal(fresh.run("moveState('cm_7')"), 4);
+  for (const patch of [{ from: 1 }, { to: 3 }, { date: 'invalid' }, { moveId: 'other' }, { kind: 'assessment' }]) {
+    const bad = JSON.parse(raw);
+    Object.assign(bad.moves.cm_7.ratingHistory[1], patch);
+    assert.throws(() => fresh.run('restoreBackup(' + JSON.stringify(bad) + ')'));
+    assert.equal(fresh.store.matlog_v1, raw);
+  }
+});
+
+test('rating and undo fail atomically on quota errors', () => {
+  const app = boot(v4);
+  app.run("commitAssessment(withRating(state, 'e3', 3))");
+  const saved = app.store.matlog_v1;
+  app.ctx.localStorage.setItem = () => { throw Error('quota'); };
+  assert.throws(() => app.run("commitAssessment(withRating(state, 'e3', 4))"));
+  assert.throws(() => app.run("undoRating(ratingHistory('e3')[0])"));
+  assert.equal(app.store.matlog_v1, saved);
+  assert.equal(app.run('JSON.stringify(state)'), saved);
+});

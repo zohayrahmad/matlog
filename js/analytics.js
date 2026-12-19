@@ -280,7 +280,7 @@ function calcReadiness() {
   const checklist = blueBeltChecklist({ hours: all.hours, perWeek12, avgFeel: rated.length >= 3 ? avgFeel : null, escapePlans, rolls });
 
   const monthsAtBelt = (Date.now() - state.beltStartedAt) / (1000 * 60 * 60 * 24 * 30.44);
-  const unratedNew = ['d1', 'd2', 'd3', 'd4', 'd5', 'd6', 'g16'].filter(id => moveState(id) === 0).length;
+  const unratedCore = domains.reduce((n, d) => n + d.moves.length - d.assessed, 0);
 
   return {
     pct, stage,
@@ -288,7 +288,7 @@ function calcReadiness() {
     pillars: Object.entries(R.pillars).map(([k, p]) => ({ id: k, ...p, score: scores[k] })),
     domains, checklist, projection,
     hours: all.hours, rounds: all.rounds, sessions: all.count,
-    perWeek12, avgFeel, ratedCount: rated.length, monthsAtBelt, unratedNew, rolls, rollScore, feelScore,
+    perWeek12, avgFeel, ratedCount: rated.length, monthsAtBelt, unratedCore, rolls, rollScore, feelScore,
   };
 }
 

@@ -166,11 +166,11 @@ const CATEGORY_SHORT = {
 
 const STATE_LABELS = ['Unknown', 'Learning', 'Drilling', 'In rolls', 'Reliable'];
 const STATE_HINTS = [
-  'Not covered yet',
-  'Seen it, still clumsy',
-  'Can do it in drilling',
-  'Hitting it in live rolls',
-  'Works on most training partners',
+  'Not assessed yet',
+  'Seen it, still developing',
+  'Can execute in practice',
+  'Used successfully in live rounds',
+  'Repeatable across partners',
 ];
 
 const BELTS = [

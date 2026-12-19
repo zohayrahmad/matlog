@@ -13,7 +13,10 @@ function rerenderSheet() {
 
 const ACTIONS = {
   /* navigation */
-  tab: el => show(el.dataset.tab),
+  tab: el => {
+    if (el.dataset.tab === 'skills') ui.skillsTab = 'library';
+    show(el.dataset.tab);
+  },
   go: el => show(el.dataset.to),
   'sheet-close': () => closeSheet(),
 
@@ -85,43 +88,83 @@ const ACTIONS = {
   'd-addmove': el => { draft.moves.push(el.dataset.id); draft.moveSearch = ''; rerenderSheet(); },
 
   /* skills */
-  'skills-tab': el => { ui.skillsTab = el.dataset.v; renderScreen(); },
-  'lib-filter': el => { ui.libFilter = el.dataset.v; renderScreen(); },
-  'rate-new': () => {
-    ui.skillsTab = 'library'; ui.libFilter = 'Submission defence'; ui.libSearch = '';
-    state.seen.newMovesV3 = true; if (!save()) return;
+  'skills-tab': el => {
+    ui.skillsTab = el.dataset.v;
     show('skills');
   },
-  'move-open': el => {
-    const id = el.dataset.id;
-    const cur = state.moves[id] || { state: 0, notes: '' };
-    draft = { kind: 'move', id, state: cur.state || 0, notes: cur.notes || '', link: cur.link || '' };
-    openSheet(moveSheetHTML());
+  'lib-reset': () => {
+    ui.libFilter = ui.libStage = 'all';
+    ui.libSearch = '';
+    renderScreen();
+    window.scrollTo(0, 0);
   },
-  'm-state': el => { draft.state = Number(el.dataset.v); rerenderSheet(); },
+  'update-moves': () => { ui.skillsTab = 'library'; show('skills'); },
+  'unrated-moves': () => {
+    ui.skillsTab = 'library';
+    ui.libStage = '0'; ui.libFilter = 'all'; ui.libSearch = ''; ui.libraryScroll = 0;
+    show('skills');
+  },
+  'move-open': el => openMove(el.dataset.id),
+  'move-pane': el => {
+    if (!canLeaveMove()) return;
+    openMove(draft.id, el.dataset.v);
+  },
+  'm-state': el => {
+    if (draft?.kind !== 'move') return;
+    const id = draft.id;
+    const value = Number(el.dataset.v);
+    if (moveState(id) === value) { closeSheet(); return; }
+    const correction = !!$('[data-input="correction"]')?.checked;
+    if (!tryAssessment(() => commitAssessment(withRating(state, id, value, { correction })))) return;
+    const change = ratingHistory(id).at(-1);
+    closeSheet();
+    refreshRatings();
+    toast(correction ? 'Rating corrected' : value ? STATE_LABELS[value] + ' saved' : 'Rating cleared',
+      { label: 'Undo', fn: () => undoMove(change) });
+  },
+  'undo-rating': () => undoMove(ratingHistory(draft.id).at(-1)),
   'save-move': () => {
-    state.moves[draft.id] = { ...(state.moves[draft.id] || {}), state: draft.state, notes: draft.notes.trim(), link: draft.link.trim() };
-    if (!save()) return; closeSheet(); toast('Updated'); renderScreen();
+    const { id, notes, link } = draft;
+    const url = link.trim();
+    if (url && url !== state.moves[id].link) {
+      try {
+        if (!['http:', 'https:'].includes(new URL(url).protocol)) throw Error();
+      } catch {
+        const input = $('[data-bind="link"]');
+        input.setCustomValidity('Enter a link starting with https:// or http://');
+        input.reportValidity();
+        input.oninput = () => input.setCustomValidity('');
+        return;
+      }
+    }
+    if (!tryAssessment(() => saveMoveDetails(id, notes, url))) return;
+    closeSheet(true);
+    refreshRatings();
+    toast('Notes saved');
   },
   'delete-move': () => {
-    if (!confirm('Delete this custom move?')) return;
+    if (!confirm('Delete this custom move, its notes and all its ratings?')) return;
     const id = draft.id;
     state.customMoves = state.customMoves.filter(m => m.id !== id);
     delete state.moves[id];
     Object.values(state.gameplan).forEach(p => { p.moves = (p.moves || []).filter(x => x !== id); });
-    if (!save()) return; closeSheet(); toast('Deleted'); renderScreen();
+    if (!save()) return;
+    closeSheet(true); renderScreen(); toast('Deleted');
   },
   'custom-new': () => {
-    draft = { kind: 'custom', name: '', cat: ui.libFilter !== 'all' ? ui.libFilter : CATEGORIES[1] };
+    draft = { kind: 'custom', name: '', cat: CATEGORIES.includes(ui.libFilter) ? ui.libFilter : CATEGORIES[1] };
     openSheet(customMoveSheetHTML());
   },
   'save-custom': () => {
+    if (draft?.kind !== 'custom') return;
     const name = draft.name.trim();
     if (!name) { toast('Name required'); return; }
     const id = 'cm_' + Date.now();
     state.customMoves.push({ id, cat: draft.cat, name });
     state.moves[id] = { state: 0, notes: '' };
-    if (!save()) return; closeSheet(); toast('Added'); renderScreen();
+    if (!save()) return;
+    refreshRatings();
+    openMove(id);
   },
 
   /* game plan */
@@ -325,6 +368,65 @@ const ACTIONS = {
   },
 };
 
+function openMove(id, pane = 'stage') {
+  const cur = state.moves[id];
+  if (!cur || !moveById(id)) return;
+  draft = { kind: 'move', id, pane, notes: cur.notes || '', link: cur.link || '' };
+  openSheet(moveSheetHTML());
+  $('[data-act="move-pane"][aria-pressed="true"]').focus({ preventScroll: true });
+}
+
+function canLeaveMove() {
+  if (draft?.kind !== 'move' || draft.pane !== 'notes') return true;
+  const move = state.moves[draft.id];
+  return (draft.notes === (move.notes || '') && draft.link === (move.link || '')) ||
+    confirm('Discard unsaved notes and link?');
+}
+
+function tryAssessment(fn) {
+  try { fn(); return true; }
+  catch (err) { alert(err instanceof BackupError ? err.message : STORAGE_HELP); return false; }
+}
+
+function undoMove(change) {
+  if (!tryAssessment(() => {
+    if (!undoRating(change)) throw new BackupError('This rating has changed. Check its history.');
+  })) return;
+  if (draft?.kind === 'move') openMove(change.moveId, 'history');
+  refreshRatings();
+  toast('Rating undone');
+}
+
+function refreshRatings() {
+  if (ui.screen !== 'skills' || ui.skillsTab !== 'library') { renderScreen(); return; }
+  const focused = document.activeElement?.dataset.id;
+  const top = window.scrollY;
+  $('#libraryOverview').innerHTML = libraryOverviewHTML();
+  $('#libList').innerHTML = libListHTML();
+  window.scrollTo(0, top);
+  if (focused) {
+    const row = [...document.querySelectorAll('.move-row')].find(b => b.dataset.id === focused);
+    (row || $('[data-filter="libStage"]')).focus({ preventScroll: true });
+  }
+}
+
+function scrollToLibrary() {
+  const tools = $('#libraryOverview');
+  if (tools) window.scrollBy(0, Math.min(0, tools.getBoundingClientRect().bottom - $('.app-header').offsetHeight));
+}
+
+document.addEventListener('change', e => {
+  const key = e.target.dataset.filter;
+  if (key !== 'libFilter' && key !== 'libStage') return;
+  ui[key] = e.target.value;
+  const top = window.scrollY;
+  renderScreen();
+  window.scrollTo(0, top);
+  scrollToLibrary();
+  $('[data-filter="' + key + '"]').focus({ preventScroll: true });
+});
+
+
 function addPartner(name) {
   const n = (name || '').trim().replace(/\s+/g, ' ');
   if (!n) return;
@@ -381,6 +483,7 @@ function previewRestore(raw) {
     ['Sessions', d => d.sessions.length],
     ['Taps', d => d.taps.length],
     ['Rated moves', d => Object.values(d.moves).filter(m => m.state > 0).length],
+    ['Rating changes', d => Object.values(d.moves).reduce((n, m) => n + (m.ratingHistory?.length || 0), 0)],
     ['Custom moves', d => d.customMoves.length],
     ['Competitions', d => d.comps.length],
     ['Promotions', d => d.promotions.length],
@@ -409,6 +512,9 @@ function finishRestore() {
   clearTimeout(reviewSaveTimer);
   closeSheet();
   applyTheme();
+  ui.libFilter = ui.libStage = 'all';
+  ui.libSearch = '';
+  ui.libraryScroll = 0;
   show('home');
   toast('Backup restored');
 }
@@ -490,6 +596,7 @@ document.addEventListener('input', e => {
     case 'lib-search':
       ui.libSearch = el.value;
       $('#libList').innerHTML = libListHTML();
+      scrollToLibrary();
       break;
     case 'review-note':
       state.reviews[el.dataset.key] = { ...(state.reviews[el.dataset.key] || {}), note: el.value, updatedAt: Date.now() };
@@ -500,6 +607,13 @@ document.addEventListener('input', e => {
 });
 $('#sheetBg').addEventListener('click', e => { if (e.target.id === 'sheetBg') closeSheet(); });
 document.addEventListener('keydown', e => {
+  if (e.key === 'Tab' && $('#sheetBg').classList.contains('open')) {
+    const targets = [...document.querySelectorAll('#sheetBody button, #sheetBody a, #sheetBody input, #sheetBody select, #sheetBody textarea, #sheetBody summary')]
+      .filter(el => !el.disabled && el.getClientRects().length);
+    const first = targets[0], last = targets.at(-1);
+    if (first && e.shiftKey && [first, $('.sheet')].includes(document.activeElement)) { e.preventDefault(); last.focus(); }
+    else if (first && !e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+  }
   if (e.key === 'Escape' && $('#sheetBg').classList.contains('open')) closeSheet();
   if (e.key === 'Enter' && e.target.dataset?.bind === 'partnerInput') { e.preventDefault(); addPartner(draft.partnerInput); }
 });
@@ -511,7 +625,10 @@ if (window.matchMedia) {
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (!startupError) renderScreen(); });
 }
 if (startupError) showRecovery();
-else show('home');
+else {
+  history.replaceState({ screen: 'home', plan: false }, '');
+  show('home');
+}
 
 // Re-render when the app comes back to the foreground (dates, streaks move on).
 document.addEventListener('visibilitychange', () => {

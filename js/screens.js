@@ -73,7 +73,7 @@ function renderLog() {
   const m = monthStart(todayISO());
   const month = totals(sessionsBetween(m, addMonths(m, 1)));
   return `
-    <h1 class="screen-title">Training log</h1>
+    <h1 class="screen-title">Journey</h1>
     <p class="screen-sub">${all.count} sessions · ${all.hours.toFixed(0)} hours · ${all.rounds} rounds</p>
     <div class="grid-3" style="margin-bottom:12px">
       <div class="stat"><div class="v">${month.count}</div><div class="l">This month</div></div>
@@ -93,15 +93,163 @@ function renderLog() {
    SKILLS: game plan + library
    ========================================================= */
 function renderSkills() {
+  const plan = ui.skillsTab === 'plan';
   return `
-    <h1 class="screen-title">Skills</h1>
-    <p class="screen-sub">${ui.skillsTab === 'plan' ? 'Your go-to moves from every key position. Blue belts have an answer everywhere.' : 'Your ratings inform the legacy assessment.'}</p>
-    <div class="seg" style="margin-bottom:16px">
-      <button class="${ui.skillsTab === 'plan' ? 'on' : ''}" data-act="skills-tab" data-v="plan">Game plan</button>
-      <button class="${ui.skillsTab === 'library' ? 'on' : ''}" data-act="skills-tab" data-v="library">Library</button>
+    <div class="game-heading">
+      <h1 class="screen-title">${plan ? 'Game plan' : 'Game'}</h1>
+      <button class="text-action" data-act="skills-tab" data-v="${plan ? 'library' : 'plan'}">
+        ${plan ? 'Move library' : 'Game plan'} ${ICON.chev}
+      </button>
     </div>
-    ${ui.skillsTab === 'plan' ? gameplanHTML() : libraryHTML()}
-  `;
+    ${plan ? gameplanHTML() : libraryHTML()}`;
+}
+
+function libraryOverviewHTML() {
+  const levels = getAllMoves().map(m => moveState(m.id));
+  const counts = [1, 3, 4].map(n => levels.filter(s => s >= n).length);
+  return `<div class="game-stats">
+    <div><b>${counts[0]}</b><span> / ${levels.length}</span><small>Assessed</small></div>
+    <div><b>${counts[1]}</b><small>In rolls or higher</small></div>
+    <div><b>${counts[2]}</b><small>Reliable</small></div>
+  </div>
+  <div class="coverage" aria-hidden="true">${levels.map((_, i) => `<i class="${i < counts[0] ? 'filled' : ''}"></i>`).join('')}</div>`;
+}
+
+function libraryCategories() {
+  return [...new Set([...CATEGORIES, ...state.customMoves.map(m => m.cat)])];
+}
+
+function levelMark(level) {
+  return `<span class="level-mark level-${level}" aria-hidden="true">${[1,2,3,4].map(n =>
+    `<i class="${level >= n ? 'filled' : ''}"></i>`).join('')}</span>`;
+}
+
+function libListHTML() {
+  const words = ui.libSearch.toLowerCase().trim().split(/[\s/-]+/);
+  const all = getAllMoves().filter(m => {
+    if (ui.libStage !== 'all' && moveState(m.id) !== Number(ui.libStage)) return false;
+    const text = [m.name, m.cat, ...(Array.isArray(m.aliases) ? m.aliases : [])].join(' ').toLowerCase();
+    return words.every(word => text.includes(word));
+  });
+  const cats = ui.libFilter === 'all' ? libraryCategories() : [ui.libFilter];
+  const html = cats.map(cat => {
+    const moves = all.filter(m => m.cat === cat);
+    if (!moves.length) return '';
+    return `<section class="move-group">
+      <h2>${escapeHtml(CATEGORY_SHORT[cat] || cat)}<span>${moves.length}</span></h2>
+      ${moves.map(m => {
+        const level = moveState(m.id);
+        const details = state.moves[m.id];
+        return `<button class="move-row" data-act="move-open" data-id="${escapeHtml(m.id)}">
+          <span class="move-name">${escapeHtml(m.name)}${details.notes || details.link ? ICON.doc : ''}</span>
+          <span class="move-level level-${level}">${STATE_LABELS[level]} ${levelMark(level)}</span>
+        </button>`;
+      }).join('')}</section>`;
+  }).join('');
+  return html || `<div class="empty-state"><b>No matching moves</b>
+    <button class="text-action" data-act="lib-reset">Clear search and filters</button></div>`;
+}
+
+function filterMenu(key, title, options) {
+  const display = options.find(([v]) => v === ui[key])?.[1] || title;
+  return `<label class="filter-menu ${ui[key] !== 'all' ? 'active' : ''}">
+    <span>${escapeHtml(display)}</span>${ICON.chev}
+    <select aria-label="${title}" data-filter="${key}">
+      ${options.map(([value, label]) => `<option value="${escapeHtml(value)}" ${ui[key] === value ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('')}
+    </select>
+  </label>`;
+}
+
+function libraryHTML() {
+  return `<div id="libraryOverview">${libraryOverviewHTML()}</div>
+    <div class="library-tools">
+      <label class="library-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+        <input type="search" data-input="lib-search" value="${escapeHtml(ui.libSearch)}" placeholder="Search techniques" aria-label="Search techniques">
+      </label>
+      <div class="library-filters">
+        ${filterMenu('libFilter', 'All areas', [['all', 'All areas'], ...libraryCategories().map(c => [c, CATEGORY_SHORT[c] || c])])}
+        ${filterMenu('libStage', 'All stages', [['all', 'All stages'], ...STATE_LABELS.map((s,i) => [String(i),s])])}
+        <button class="text-action" data-act="custom-new">${ICON.plus} Add move</button>
+      </div>
+    </div>
+    <div id="libList">${libListHTML()}</div>`;
+}
+
+const ratingKinds = {
+  assessment: 'Assessment', correction: 'Correction', reset: 'Cleared',
+  progress: 'Progress', reassessment: 'Reassessment',
+};
+function ratingDate(date) {
+  return formatDate(date, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function moveHistoryHTML(id) {
+  const history = ratingHistory(id);
+  const baseline = history[0]?.from ?? moveState(id);
+  return `<div class="history-list">
+    ${[...history].reverse().map((event, i) => {
+      const session = state.sessions.find(s => s.id === event.sessionId);
+      return `<div class="rating-event">
+        <div class="event-top">
+          <time datetime="${event.date}">${ratingDate(event.date)}</time>
+          ${i === 0 ? '<button class="text-action" data-act="undo-rating">Undo</button>' : ''}
+        </div>
+        <b>${STATE_LABELS[event.from]} → ${STATE_LABELS[event.to]}</b>
+        <div>${history[history.length - i]?.kind === 'correction' ? 'Corrected' : ratingKinds[event.kind]} · ${event.source === 'manual' ? 'Manual' : 'Session'}${session
+          ? ` · <button class="text-action" data-act="log-edit" data-id="${escapeHtml(session.id)}">View log</button>` : ''}</div>
+      </div>`;
+    }).join('')}
+    ${baseline ? `<div class="rating-event"><b>${STATE_LABELS[baseline]}</b><div>Self-rated baseline · Date unknown</div></div>` : ''}
+    ${!baseline && !history.length ? '<p>Your first rating will appear here.</p>' : ''}
+  </div>`;
+}
+
+function moveNotesHTML(m) {
+  const { notes, link } = draft;
+  const practice = movePractice()[m.id];
+  const used = GAMEPLAN_POSITIONS.filter(p => state.gameplan[p.id]?.moves?.includes(m.id));
+  return `<div class="move-notes">
+    <label class="field"><span class="lbl">Personal notes</span>
+      <textarea data-bind="notes" placeholder="A cue or an instructor’s correction">${escapeHtml(notes)}</textarea>
+    </label>
+    <label class="field"><span class="lbl">Instructional link</span>
+      <input type="url" data-bind="link" value="${escapeHtml(link)}" placeholder="https://…" autocapitalize="none" spellcheck="false">
+    </label>
+    ${/^https?:\/\//i.test(link) ? `<a class="text-action" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Open saved link ↗</a>` : ''}
+    <button class="btn accent block" data-act="save-move">Save notes &amp; link</button>
+    ${practice ? `<p>Last practised ${ratingDate(practice.last)} · ${practice.count} entries</p>` : ''}
+    ${used.length ? `<p>Game plan · ${used.map(p => p.label).join(', ')}</p>` : ''}
+    ${state.customMoves.some(c => c.id === m.id) ? '<button class="btn danger block" data-act="delete-move">Delete custom move</button>' : ''}
+  </div>`;
+}
+
+function moveSheetHTML() {
+  const { id, pane } = draft;
+  const m = moveById(id);
+  const level = moveState(id);
+  const last = ratingHistory(id).at(-1);
+  return `<div class="move-editor">
+    <div class="editor-title">
+      <div><div class="eyebrow">${escapeHtml(CATEGORY_SHORT[m.cat] || m.cat)}</div>
+        <h2 class="sheet-title">${escapeHtml(m.name)}</h2>
+      </div>
+      <button class="icon-btn" data-act="sheet-close" aria-label="Close technique"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="seg">${[['stage','Stage'], ['notes','Notes & link'], ['history','History']].map(([key, label]) =>
+      `<button class="${pane === key ? 'on' : ''}" aria-pressed="${pane === key}" data-act="move-pane" data-v="${key}">${label}</button>`
+    ).join('')}</div>
+    ${pane === 'history' ? moveHistoryHTML(id) : pane === 'notes' ? moveNotesHTML(m) : `
+    <div class="picker-heading">Tap a stage to save</div>
+    <div class="stage-picker">
+      ${STATE_LABELS.map((name, i) => `<button class="level-${i}" data-act="m-state" data-v="${i}" aria-pressed="${i === level}">
+        ${levelMark(i)}<span><strong>${name}</strong><small>${i === 0 && level ? 'Clear rating and keep history' : STATE_HINTS[i]}</small></span>
+        ${i === level ? ICON.check : ''}
+      </button>`).join('')}
+    </div>
+    ${level || last ? `<label class="correction"><input type="checkbox" data-input="correction">Correct a previous rating</label>` : ''}
+    <div class="rating-stamp">${last ? `${ratingKinds[last.kind]} · ${ratingDate(last.date)}` : level ? 'Self-rated baseline · Date unknown' : 'No previous rating'}</div>`}
+  </div>`;
 }
 
 function gameplanHTML() {
@@ -129,98 +277,6 @@ function gameplanHTML() {
           </button>`;
       }).join('')}
     `).join('')}
-  `;
-}
-
-function libraryOverviewHTML() {
-  const domains = domainScores();
-  return `
-    <div class="card">
-      <div class="card-title">Legacy assessment</div>
-      ${domains.map(d => `
-        <div class="hbar" data-tip="${escapeHtml(d.why)}">
-          <span>${d.label}</span><span class="val">${legacyPercent(d.pct)}</span>
-          ${meterHTML(d.pct)}
-        </div>`).join('')}
-    </div>`;
-}
-
-function libListHTML() {
-  const q = ui.libSearch.trim().toLowerCase();
-  const practice = movePractice();
-  const all = getAllMoves();
-  const cats = ui.libFilter === 'all' ? CATEGORIES : [ui.libFilter];
-  const core = new Set(READINESS.domains.flatMap(d => d.moves));
-  const html = cats.map(cat => {
-    const moves = all.filter(m => m.cat === cat && (!q || m.name.toLowerCase().includes(q)));
-    if (!moves.length) return '';
-    const solid = moves.filter(m => moveState(m.id) >= 3).length;
-    return `
-      <div class="month-head">${cat}<span>${solid}/${moves.length} in rolls+</span></div>
-      ${moves.map(m => {
-        const s = moveState(m.id);
-        const p = practice[m.id];
-        const sub = [core.has(m.id) ? 'Blue-belt core' : '', p ? `worked ${p.count}× · last ${formatShort(p.last)}` : '', m.id.startsWith('cm_') ? 'custom' : ''].filter(Boolean).join(' · ');
-        return `
-          <button class="list-row" data-act="move-open" data-id="${m.id}">
-            <div class="main"><div class="title">${escapeHtml(m.name)}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>
-            <span class="pill st-${s}">${STATE_LABELS[s]}</span>
-          </button>`;
-      }).join('')}`;
-  }).join('');
-  return html || `<div class="empty-state">No moves match "${escapeHtml(q)}".</div>`;
-}
-
-function libraryHTML() {
-  return `
-    ${libraryOverviewHTML()}
-    <input type="search" data-input="lib-search" value="${escapeHtml(ui.libSearch)}" placeholder="Search moves…" style="margin-bottom:10px">
-    <div class="chips scroll" style="margin-bottom:6px">
-      ${chip('All', ui.libFilter === 'all', 'data-act="lib-filter" data-v="all"')}
-      ${CATEGORIES.map(c => chip(CATEGORY_SHORT[c], ui.libFilter === c, `data-act="lib-filter" data-v="${escapeHtml(c)}"`)).join('')}
-    </div>
-    <div id="libList">${libListHTML()}</div>
-    <button class="btn ghost block sm" data-act="custom-new" style="margin-top:14px">+ Add custom move</button>
-  `;
-}
-
-/* ---------- move sheet ---------- */
-function moveSheetHTML() {
-  const d = draft;
-  const m = moveById(d.id);
-  const p = movePractice()[d.id];
-  const core = READINESS.domains.find(x => x.moves.includes(d.id));
-  const usedIn = GAMEPLAN_POSITIONS.filter(pos => (state.gameplan[pos.id]?.moves || []).includes(d.id));
-  return `
-    <h2 class="sheet-title">${escapeHtml(m.name)}</h2>
-    <p class="sheet-sub">${escapeHtml(m.cat)}${core ? ` · counts towards <b>${core.label}</b>` : ''}</p>
-    <div class="field">
-      <div class="lbl">Where is it at?</div>
-      <div class="state-picker">
-        ${STATE_LABELS.map((l, i) => `
-          <button type="button" class="${d.state === i ? 'on' : ''}" data-act="m-state" data-v="${i}">
-            <span><b>${l}</b></span><span class="h">${STATE_HINTS[i]}</span>
-          </button>`).join('')}
-      </div>
-    </div>
-    <label class="field">
-      <div class="lbl">Cues &amp; details <span class="opt">optional</span></div>
-      <textarea data-bind="notes" placeholder="Key details, common mistakes…">${escapeHtml(d.notes)}</textarea>
-    </label>
-    <label class="field">
-      <div class="lbl">Video link <span class="opt">optional</span></div>
-      <input type="url" data-bind="link" value="${escapeHtml(d.link)}" placeholder="https://…">
-    </label>
-    ${/^https?:\/\//i.test(d.link) ? `<a href="${escapeHtml(d.link)}" target="_blank" rel="noopener" class="btn ghost sm block" style="margin:-6px 0 16px">Open video ↗</a>` : ''}
-    <div class="small muted" style="margin-bottom:6px">
-      ${p ? `Worked in ${p.count} session${p.count === 1 ? '' : 's'}, last on ${formatDate(p.last)}.` : 'Not tagged in any session yet.'}
-      ${usedIn.length ? ` In your game plan: ${usedIn.map(x => x.label).join(', ')}.` : ''}
-    </div>
-    <div class="sheet-actions">
-      <button type="button" class="btn ghost" data-act="sheet-close">Cancel</button>
-      <button type="button" class="btn accent" data-act="save-move">Save</button>
-    </div>
-    ${d.id.startsWith('cm_') ? `<button type="button" class="btn danger block sm" data-act="delete-move" style="margin-top:12px">Delete custom move</button>` : ''}
   `;
 }
 
@@ -313,8 +369,9 @@ function renderReview() {
   const series = weeklySeries(12, ui.reviewMode === 'week' ? r.from : addDays(r.to, -1));
 
   return `
-    <h1 class="screen-title">Review</h1>
-    <p class="screen-sub">Read it on Sunday. Set up next week in two minutes.</p>
+    <h1 class="screen-title">Performance</h1>
+    <p class="screen-sub">Review your training by week or month.</p>
+    <button class="text-action" data-act="go" data-to="progress">Legacy assessment ${ICON.chev}</button>
     <div class="seg" style="margin-bottom:12px">
       <button class="${ui.reviewMode === 'week' ? 'on' : ''}" data-act="review-mode" data-v="week">Week</button>
       <button class="${ui.reviewMode === 'month' ? 'on' : ''}" data-act="review-mode" data-v="month">Month</button>
@@ -431,12 +488,12 @@ function renderProgress() {
 
   return `
     <div class="back-row">
-      <button class="icon-btn" data-act="go" data-to="home" aria-label="Back">${ICON.back}</button>
+      <button class="icon-btn" data-act="go" data-to="review" aria-label="Back">${ICON.back}</button>
       <span class="eyebrow">Legacy assessment</span>
     </div>
     ${heroCard(r, { link: false })}
 
-    ${r.unratedNew ? `<button class="banner" data-act="rate-new"><div style="flex:1"><div class="t">${r.unratedNew} core moves unrated</div><div class="s">Unrated moves stay outside the average.</div></div><span class="chev">${ICON.chev}</span></button>` : ''}
+    ${r.unratedCore ? `<button class="banner" data-act="unrated-moves"><div style="flex:1"><div class="t">${r.unratedCore} core moves unrated</div><div class="s">Browse all unrated moves. They stay outside the average.</div></div><span class="chev">${ICON.chev}</span></button>` : ''}
 
     <div class="card">
       <div class="card-title">What the score is made of</div>

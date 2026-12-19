@@ -17,7 +17,7 @@ After that, updates merged into `main` arrive automatically the next time you op
 - **Drill queue.** 10-minute partner or solo queues built from your weak spots, with a timer that keeps the screen awake.
 - **Competition mode.** A countdown with a prep plan by phase, A-game rehearsal from your game plan, weigh-ins and a match log.
 - **Coach report.** A one-page summary to share or print as a PDF.
-- **Game plan.** Go-to moves from 12 key positions. **Library**: about 115 moves, rated and showing when you last worked them.
+- **Game plan.** Go-to moves from 12 key positions. **Game** opens the searchable library. Tap a technique and then a stage to rate it, independently of a session. Notes, links and dated changes are available in the same editor.
 - **Review.** Week or month vs the period before, with a generated plan and your intention for next week.
 - **Weekly target and streak.** It suggests ramping up once your current target holds for 4 weeks.
 
@@ -25,7 +25,7 @@ After that, updates merged into `main` arrive automatically the next time you op
 - Everything lives on the device (`localStorage`, key `matlog_v1`). Nothing is sent anywhere.
 - **Settings → Back up** saves a JSON file to Files or iCloud. It's insurance against losing the phone; you don't need it for updates.
 - Schema 5 reads older full-state backups from versions 1–4. Device upgrades preserve the original JSON in `matlog_v1_pre_v5`. Restores preview changes and keep the previous save in `matlog_v1_before_restore`. Numbered copies preserve earlier snapshots. Review them in Settings → Your data. If storage is full, keep site data and free space elsewhere.
-- Ratings remain at `moves[id].state` from 0 (Unknown) to 4 (Reliable). A rating of 3 means In rolls. Migration adds no achievement dates. Sessions without explicit discipline are marked unknown. Confirm them together only if all were no-gi.
+- Ratings remain at `moves[id].state` from 0 (Unknown) to 4 (Reliable). A rating of 3 means In rolls. Migration adds no achievement dates. Optional `moves[id].ratingHistory` is ordered oldest first. Each entry stores the move ID, local date, prior and new values, kind, source and optional session ID. Undo retracts the latest entry. When interpreting progress, exclude corrections and the entries they correct, resets and first assessments. Sessions without explicit discipline are marked unknown. Confirm them together only if all were no-gi.
 
 ## Code
 | File | Purpose |
