@@ -50,6 +50,12 @@ function journeyMonthHTML(month) {
       </label>
       <button class="icon-btn" data-act="calendar-step" data-step="1" aria-label="Next month" ${month >= monthStart(today) ? 'disabled' : ''}>${ICON.next}</button>
     </div>
+    <button class="month-totals" data-act="calendar-filter" aria-label="${escapeHtml(trainingSummary(summary))} · Filter month">
+      <span><b>${summary.count}</b>Sessions</span>
+      <span><b>${summary.timed?summary.hours.toFixed(1)+'h':'–'}</b>Mat time</span>
+      <span><b>${summary.counted?summary.rounds+(summary.partial?'+':''):'–'}</b>Rounds</span>
+      <span>${ui.monthly && !ui.journeyDate?'All dates':'View logs'} ${ICON.chev}</span>
+    </button>
     <div class="calendar-grid">
       ${WEEKDAYS.map(day => `<span aria-hidden="true">${day}</span>`).join('')}
       ${dates.map(({ date, count, timed, minutes, intensity }, i) => {
@@ -62,9 +68,7 @@ function journeyMonthHTML(month) {
       }).join('')}
     </div>
     <div class="calendar-key"><span><i class="heat-1"></i>Untimed</span><span><i class="heat-2"></i>&lt;60m</span><span><i class="heat-3"></i>60–89m</span><span><i class="heat-4"></i>90m+</span></div>
-    <button class="month-summary" data-act="calendar-filter">
-      <span>${trainingSummary(summary)}</span><span>${ui.monthly && !ui.journeyDate ? 'All dates' : 'This month'} ${ICON.chev}</span>
-    </button>`;
+    ${summary.count && (summary.timed<summary.count || summary.counted<summary.count)?`<p class="caption">Time recorded for ${summary.timed}/${summary.count} · Rounds for ${summary.counted}/${summary.count}</p>`:''}`;
 }
 
 function logListHTML() {
@@ -96,16 +100,16 @@ function renderLog() {
   const month = ui.journeyMonth || monthStart(todayISO());
   return `<div class="page-heading"><h1 class="screen-title">Journey</h1>
       <button class="text-action" data-act="calendar-today">Today</button></div>
-    <div class="journey-calendar">${journeyMonthHTML(month)}</div>
+    <div class="journey-layout"><div><div class="journey-calendar">${journeyMonthHTML(month)}</div>
     <div class="journey-links">
       <button class="text-action" data-act="go" data-to="comps">${ICON.trophy} Competitions</button>
       <button class="text-action" data-act="rank-history">${beltSwatch()} Belt history</button>
     </div>
-    <label class="library-search">
+    </div><div><label class="library-search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
       <input type="search" data-input="log-search" value="${escapeHtml(ui.logSearch)}" aria-label="Search training history" placeholder="Search logs, techniques or taps">
     </label>
-    <div id="logList">${logListHTML()}</div>`;
+    <div id="logList">${logListHTML()}</div></div></div>`;
 }
 
 function rankHistoryHTML() {

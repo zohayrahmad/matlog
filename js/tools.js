@@ -226,7 +226,7 @@ function renderReport() {
   const nb = nextBelt();
   const rollRows = ROLL_LEVELS.filter(l => d.rolls[l.id].n).map(l => {
     const x = d.rolls[l.id];
-    return `<tr><td>${l.label}</td><td>${x.win}W ${x.even}E ${x.loss}L</td><td>${Math.round(x.score * 100)}%</td></tr>`;
+    return `<tr><td>${l.label}</td><td>${x.loss} lost · ${x.even} even · ${x.win} controlled</td><td>${x.n}</td></tr>`;
   }).join('');
   const posRows = POSITIONAL.filter(p => d.positional[p.id]).map(p => {
     const x = d.positional[p.id];
@@ -264,7 +264,7 @@ function renderReport() {
       </section>
 
       ${rollRows || posRows ? `<section><h3>Live evidence</h3>
-        ${rollRows ? `<table class="report-table"><tr><th>Rolled with</th><th>Results (90 days)</th><th>Score</th></tr>${rollRows}</table>` : ''}
+        ${rollRows ? `<table class="report-table"><tr><th>Rolled with</th><th>No-gi (90 days)</th><th>Recorded</th></tr>${rollRows}</table>` : ''}
         ${posRows ? `<table class="report-table"><tr><th>Positional start</th><th>Reps</th><th>Success</th></tr>${posRows}</table>` : ''}
       </section>` : ''}
 

@@ -944,13 +944,13 @@ button, input, select, summary, .text-action { touch-action: manipulation; }
 .library-line .move-row { border:0;scroll-margin-top:calc(var(--header) + 180px); }
 .wish { background:none;color:var(--ink-3);border:0;font-size:1.35rem; }
 .wish[aria-pressed=true] { color:var(--accent); }
-.game-heading { margin-bottom:8px; }
+.game-heading { margin-bottom:4px; }
 .game-heading h1 { font-size:clamp(1.65rem,7.8vw,2.35rem); }
 .route-nav { margin-bottom:12px; }
 .route-nav button:first-child,.route-nav button:last-child { color:var(--accent); }
 .route-nav button { min-width:44px; }
 .kicker,.path-label,.current-node small { display:block;font-size:.68rem;text-transform:uppercase;letter-spacing:.125em;font-weight:700; }
-.map-stage { padding:16px;margin:0 -5px 14px;border-radius:24px;background-color:var(--surface);border:1px solid var(--line);
+.map-stage { padding:14px 16px 9px;margin:0 -5px 10px;border-radius:24px;background-color:var(--surface);border:1px solid var(--line);
  background-image:radial-gradient(circle,var(--line) .75px,transparent .9px);background-size:15px 15px;overflow-wrap:anywhere; }
 .current-node { display:flex;align-items:center;justify-content:space-between;padding:16px 8px 16px 18px;background:#1c50dc;color:white;border-radius:17px; }
 .current-node small { color:#e0ebff; }
@@ -1114,3 +1114,42 @@ button, input, select, summary, .text-action { touch-action: manipulation; }
  .radar {max-width:clamp(334px,43vh,420px);}
 }
 
+
+/* Keep the two Game destinations in reach through long searches and routes. */
+.game-heading {position:sticky;top:var(--header);background:var(--bg);z-index:6;min-height:56px;}
+.library-tools {top:calc(var(--header) + 56px);}
+.library-line .move-row {scroll-margin-top:calc(var(--header) + 232px);}
+.toast {max-width:calc(100% - 24px);width:max-content;white-space:normal;text-align:center;}
+.spotlight {padding:6px 14px;margin-top:12px;background:var(--accent-soft);border-radius:14px;}
+.spotlight button {background:none;color:var(--accent);border:none;text-align:left;font-weight:600;min-height:44px;font-size:.85rem;padding:0;}
+.spotlight .bench-top>:last-child {flex:none;}
+.spotlight .bench-top+.bench-top {border-top:1px solid var(--line-2);}
+.route-option {padding-block:4px;}
+.route-nav {margin-bottom:2px;}
+.path-label {padding-top:14px;}
+.destination {margin-top:4px;min-height:45px;}
+.map-stage .text-action[data-act=map-expand] {display:flex;margin-left:38px;}
+.month-totals {display:flex;align-items:center;justify-content:space-between;gap:8px;border:none;background:#151c2c;color:#cbd8ef;text-align:left;padding:16px 18px;margin:10px 0 20px;width:100%;border-radius:18px;font-size:.74rem;}
+.month-totals b {display:block;font-size:1.58rem;line-height:1.3;color:white;letter-spacing:-.045em;}
+.month-totals span:last-child {display:inline-flex;align-items:center;gap:3px;font-weight:600;color:#b4ceff;}
+.month-totals svg {width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;}
+.journey-links {border-block:1px solid var(--line);}
+.calendar-grid button>span {border-radius:10px;}
+.log-disclosure[data-panel=matrix] {color:var(--accent);}
+.log-disclosure[data-panel=matrix][aria-expanded=true] small {display:none;}
+.quantity-items {margin-bottom:12px;}
+.grid-total {color:var(--ink);font-size:1.2rem;letter-spacing:-.03em;}
+.matrix .log-help {margin-bottom:0;}
+#rolling .log-inner:has(.matrix) {padding:0 0 12px;}
+[data-act=matrix] {touch-action:manipulation;}
+@media(min-width:940px) {
+  .screen#screen-log.active {max-width:1100px;}
+  .journey-layout {display:grid;grid-template-columns:1fr 1fr;gap:64px;}
+  .journey-layout>div:first-child {align-self:start;position:sticky;top:var(--header);}
+  .journey-layout>div:last-child {min-width:0;}
+}
+@media(prefers-reduced-motion:no-preference){
+ .current-node,.briefing h2,.radar svg {animation:appear .2s ease-out;}
+ .edge-menu:active,.destination:active,.next-step:active,.radar button:active strong {opacity:.75;}
+ @keyframes appear {from{opacity:.65;translate:0 3px;}to{opacity:1;translate:0 0;}}
+}

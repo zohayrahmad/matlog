@@ -2,7 +2,8 @@
 const TIERS = {newer:'Newer',peer:'Same level',higher:'Higher'};
 const OUTCOMES = {loss:'Lost',even:'Even',win:'Controlled'};
 function roundCell(grid,t,k) {
-  const n = grid?.[t]?.[k];
+  const value=grid?.[t]?.[k];
+  const n=typeof value==='string' && /^\d+$/.test(value)?Number(value):value;
   return Number.isSafeInteger(n) && n > 0 ? n : 0;
 }
 function recorded(grid, tiers = Object.keys(TIERS)) {
@@ -68,15 +69,18 @@ function editMatrix(el) {
   updateLog();
 }
 function roundReport(logs) {
+  const units=(n,unit)=>n+' '+unit+(n===1?'':'s');
   const rows=logs.filter(s=>disciplineOf(s)==='nogi' && recorded(s.rolls));
   if (!rows.length) return '';
-  return `<section class="round-report"><h3>Recorded rounds</h3><p class="caption">${rows.length} sessions · ${rows.reduce((n,s)=>n+recorded(s.rolls),0)} rounds · ${evidenceDates(rows)}</p>
+  return `<section class="round-report"><h3>Recorded rounds</h3><p class="caption">${units(rows.length,'session')} · ${units(rows.reduce((n,s)=>n+recorded(s.rolls),0),'round')} · ${evidenceDates(rows)}</p>
     ${Object.entries(TIERS).map(([tier,name])=>{
       const sample=rows.filter(s=>recorded(s.rolls,[tier]));
       const n=sample.reduce((sum,s)=>sum+recorded(s.rolls,[tier]),0);
       const counts=Object.keys(OUTCOMES).map(k=>[k,sample.reduce((sum,s)=>sum+roundCell(s.rolls,tier,k),0)]);
-      return `<div class="tier"><b>${name}</b><small>${n} rounds · ${sample.length} sessions</small></div>
+      return `<div class="tier"><b>${name}</b><small>${units(n,'round')} · ${units(sample.length,'session')}</small></div>
         ${n?`<div class="result-track">${counts.map(([k,v])=>`<i class="result-${k}" style="flex:${v}"></i>`).join('')}</div>
         <div class="tier">${counts.map(([k,v])=>`<span>${OUTCOMES[k]} ${v}</span>`).join('')}</div>`:''}`;
-    }).join('')}<p class="caption">Your judgement of recorded rounds only. Missing rounds stay unknown.</p></section>`;
+    }).join('')}<details class="ledger"><summary>Source sessions</summary>
+      ${rows.map(s=>homeRow('log-edit',ratingDate(s.date),gridSummary(s),`data-id="${escapeHtml(s.id)}"`)).join('')}</details>
+      <p class="caption">Your judgement of recorded rounds only. Missing rounds stay unknown.</p></section>`;
 }

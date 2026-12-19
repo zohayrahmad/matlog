@@ -99,6 +99,9 @@ function recoveredDraft(id = null) {
       !isRecord(d.ratings) || !isRecord(d.panels) || !['worked','workOn','moves','opponents','liveMoves'].every(k => Array.isArray(d[k]))) {
     throw new BackupError('This draft cannot be opened. Your saved sessions are unchanged.');
   }
+  // Phase 1 editing drafts omitted the grid. Inherit the original before
+  // the first new tap so it cannot replace remembered rounds.
+  d.rolls ??= state.sessions.find(s=>s.id===id)?.rolls || {};
   // A crash between saving and clearing the draft must not create a second log.
   if (state.sessions.some(s => s.id === d.saveId || s.logRevision === d.saveId)) {
     forgetDraft(d);

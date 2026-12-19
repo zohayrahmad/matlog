@@ -76,9 +76,11 @@ function homeCoachHTML(items, fresh) {
   const last=state.sessions.find(s=>disciplineOf(s)==='nogi');
   const change=items.find(f=>f.id.startsWith('stage/') && (!last || f.date>=last.date));
   const gap=items.find(f=>f.id.startsWith('check/'));
-  const top=items[0]?.pinned || items[0]?.priority || items[0]?.followUp || items[0]?.weight>=90?items[0]:change || gap || items[0];
+  const priority=items[0]?.pinned || items[0]?.priority || items[0]?.followUp || items[0]?.weight>=90;
+  const timely=items.find(f=>f.logs.length && last && f.logs[0].date>=last.date && f.weight>=70);
+  const top=priority?items[0]:change || timely || gap || items[0];
   const prompt=!development().assessed && !top;
-  const label=top?.id.startsWith('stage/')?'Stage change':top?.key?'Next check':top?findingLabel(top):'First assessment';
+  const label=top?.id.startsWith('stage/')?'Stage change':top?.key?'Next check':top?findingLabel(top):prompt?'First assessment':'Technical review';
   const check=top?.moveId && byCheck(evidenceLink(top.moveId).key);
   const action=prompt?`<button class="next-step" data-act="area" data-area="0">Assess escapes ${ICON.next}</button>`:
     top?.key || check ? `<button class="next-step" data-act="area" data-area="${top.area??check.area}" data-key="${top.key||check.key}">Review ${RUBRIC.areas[top.area??check.area].short.toLowerCase()} ${ICON.next}</button>`:'';

@@ -176,6 +176,12 @@ function validateBackup(d) {
   }
   for (const p of d.promotions || []) if (p.stripes != null) check(validLevel(p.stripes), 'promotion');
   for (const row of d.drillLog || []) if ('moves' in row) check(Array.isArray(row.moves), 'drills');
+  for (const p of d.promotions || []) {
+    const a=p.blueAssessment;
+    if (a!=null) check(isRecord(a) && validDate(a.recorded) &&
+      [a.coverage,a.points,a.upper].every(n=>Number.isFinite(n) && n>=0 && n<=100.00001) &&
+      (a.index==null || (Number.isInteger(a.index) && a.index>=0 && a.index<=100)), 'archived assessment');
+  }
   validateRoutes(d);
   return version;
 }

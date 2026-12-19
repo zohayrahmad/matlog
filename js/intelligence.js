@@ -10,7 +10,7 @@ function archiveHTML() {
   return `<section class="archive"><div class="eyebrow">Blue belt benchmark</div>
     <h2>${p?'Archived · '+ratingDate(p.recorded):'Assessment closed'}</h2>
     <p>${p?(p.index==null?'No index':p.index+'/100')+' · '+coverageText(p)+' · '+bounds(p):'No snapshot was recorded at promotion.'}</p>
-    <button class="text-action" data-act="settings">Belt history ${ICON.chev}</button></section>`;
+    <button class="text-action" data-act="rank-history">Belt history ${ICON.chev}</button></section>`;
 }
 function coverageRail(d) {
   return `<span class="coverage-rail" aria-hidden="true">${d.areas.map(a=>`<span style="flex:${a.weight}">${a.checks.map(c=>`<i class="grade-${c.level}"></i>`).join('')}</span>`).join('')}</span>`;

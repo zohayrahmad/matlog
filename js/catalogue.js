@@ -228,4 +228,3 @@ for (const row of TECH_ROWS.trim().split('\n')) {
   if (!existing) CURRICULUM.push(move);
   if (id!=='f2') TECH.set(id,move); // f2 is the fundamental movement behind e1
 }
-

@@ -143,7 +143,7 @@ const ACTIONS = {
     state.customMoves.push({ id, cat: draft.cat, name });
     state.moves[id] = { state: 0, notes: '' };
     if (!save()) return;
-    refreshRatings();
+    renderScreen();
     openMove(id);
   },
 
@@ -448,6 +448,8 @@ function previewRestore(raw) {
     ['Sessions', d => d.sessions.length],
     ['Taps', d => d.taps.length],
     ['Rated moves', d => Object.values(d.moves).filter(m => m.state > 0).length],
+    ['Saved connections', d => routeBook(d).edges.length],
+    ['Wishlist', d => Object.values(d.moves).filter(m => m.wish).length],
     ['Rating changes', d => Object.values(d.moves).reduce((n, m) => n + (m.ratingHistory?.length || 0), 0)],
     ['Custom moves', d => d.customMoves.length],
     ['Competitions', d => d.comps.length],
@@ -482,7 +484,7 @@ function finishRestore() {
   reviewSaveTimer = null;
   closeSheet();
   applyTheme();
-  ui.mapPath=ui.mapUndo=null;ui.scope='core';ui.libPos=ui.libFilter = ui.libStage = 'all';
+  ui.spotlight=ui.mapPath=ui.mapUndo=null;ui.scope='core';ui.libPos=ui.libFilter = ui.libStage = 'all';
   ui.libSearch = '';
   ui.libraryScroll = 0;
   ui.scroll = {};

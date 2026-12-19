@@ -81,7 +81,7 @@ function rollingHTML() {
   if (d.spars === 0 && !recorded(d.rolls)) return '<p class="no-rolls">No rolls recorded. You can still add notes and techniques.</p>';
   const oldFeel = state.sessions.find(s => s.id === d.id)?.feel;
   const beltCount = d.opponents.filter(level => BELTS.some(b => b.id === level)).length;
-  return `${logPanel('matrix','<path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18m6-18v18"/>','Rolling table',recorded(d.rolls)?gridSummary(d):'Optional',matrixHTML)}
+  return `${logPanel('matrix','<path d="M3 3h18v18H3zM3 9h18M3 15h18M9 3v18m6-18v18"/>','Rolling table',d.panels.matrix?'':recorded(d.rolls)?gridSummary(d):'Optional',matrixHTML)}
     <div class="log-label partner-label">Partner mix
     <button class="text-action belt-toggle" data-act="log-panel" data-panel="belts" aria-expanded="${!!d.panels.belts}">
       ${d.panels.belts ? 'Hide belts' : 'Choose belts'}${beltCount ? ' · ' + beltCount + ' selected' : ''} ${ICON.chev}

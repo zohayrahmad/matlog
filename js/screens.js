@@ -39,9 +39,9 @@ function sessionCardHTML(s) {
 function sessionEvidenceLine(s) {
   const parts = [];
   ROLL_LEVELS.forEach(l => {
-    const r = (s.rolls || {})[l.id];
-    if (!r) return;
-    parts.push(`vs ${l.short.toLowerCase()} ${r.win || 0}-${r.even || 0}-${r.loss || 0}`);
+    if (!recorded(s.rolls,[l.id])) return;
+    const [loss,even,win]=Object.keys(OUTCOMES).map(key=>roundCell(s.rolls,l.id,key));
+    parts.push(`vs ${l.short.toLowerCase()} ${loss} lost, ${even} even, ${win} controlled`);
   });
   if ((s.positional || []).length) {
     const w = s.positional.filter(p => p.result === 'win').length;
@@ -310,11 +310,9 @@ function focusSheetHTML() {
    REVIEW
    ========================================================= */
 function reviewEvidenceHTML(r) {
-  const rl = [];
   const ps = POSITIONAL.filter(p => r.positional[p.id]);
-  if (!rl.length && !ps.length && !r.drills) return '';
+  if (!ps.length && !r.drills) return '';
   return `<div class="card"><div class="card-title">Live evidence</div>
-    ${rl.map(l => { const x = r.rolls[l.id]; return `<div class="row between small" style="padding:4px 0"><span>vs ${l.label.toLowerCase()}</span><span><b style="color:var(--green)">${x.win}W</b> ${x.even}E <b style="color:var(--accent)">${x.loss}L</b></span></div>`; }).join('')}
     ${ps.map(p => { const x = r.positional[p.id]; return `<div class="row between small" style="padding:4px 0"><span>${p.label}</span><span>${x.win}/${x.n} ${p.win.toLowerCase()}</span></div>`; }).join('')}
     ${r.drills ? `<div class="small muted" style="margin-top:6px">${r.drills} drill session${r.drills > 1 ? 's' : ''} logged.</div>` : ''}
   </div>`;
@@ -449,7 +447,7 @@ function renderProgress() {
   return `
     <div class="back-row">
       <button class="icon-btn" data-act="back" data-to="review" aria-label="Back">${ICON.back}</button>
-      <span class="eyebrow">Blue belt progress</span>
+      <span class="eyebrow">Legacy assessment</span>
     </div>
     ${heroCard(r, { link: false })}
 

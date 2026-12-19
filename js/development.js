@@ -100,7 +100,7 @@ function comparableChecks(d,days,today=todayISO()) {
   const cutoff=addDays(today,-days);
   const result=[];
   for (const c of d.checks) {
-    if (!c.best) continue;
+    if (!c.best || !c.best.date) continue;
     let prior=0,skip=false;
     for (const o of c.candidates) {
       if (o.link.pending) continue;

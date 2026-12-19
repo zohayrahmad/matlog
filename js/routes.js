@@ -101,13 +101,14 @@ function gotoPosition(pos, reset=false) {
   if (!saveBook({...routeBook(),last:pos})) return;
   ui.mapPath=reset?[pos]:[...path,pos].slice(-18);
   ui.showAll=false;
+  ui.spotlight=null;
   ui.skillsTab='map';
   show('skills');
 }
 function routeStage(m) {
   const s=moveState(m.id);
   if (!s) return ['unknown','○ Unknown'];
-  if (state.moves[m.id]?.inconsistent) return ['uneven','≈ Inconsistent'];
+  if (state.moves[m.id]?.inconsistent) return ['uneven','≈ Inconsistent · '+STATE_LABELS[s]];
   if (s===4) return ['reliable','✓ Reliable'];
   return ['building','● '+STATE_LABELS[s]];
 }
@@ -130,9 +131,14 @@ function routeMapHTML() {
   const path=ui.mapPath || [pos];
   const saved=book.edges.filter(e=>e.from===pos).sort((a,b)=>Number(!!b.star)-Number(!!a.star));
   const seeds=STARTERS.filter(e=>e.from===pos);
-  const options=saved.length?saved:seeds.length?seeds:edgesFrom(pos).slice(0,3);
+  const available=edgesFrom(pos);
+  const more=available.filter(e=>!seeds.some(x=>sameEdge(x,e)));
+  const unique=more.filter((e,i)=>!seeds.some(x=>x.id===e.id) && more.findIndex(x=>x.id===e.id)===i);
+  const options=saved.length?saved:[...seeds,...unique,...more.filter(e=>!unique.includes(e))];
   const gap=routeGap(pos);
   const legacy=state.gameplan[pos]?.moves || [];
+  const focused=ui.spotlight && moveById(ui.spotlight);
+  const landings=focused?edgesFrom(pos).filter(e=>e.id===focused.id):[];
   const previous=path.at(-2);
   const incoming=book.edges.find(e=>e.to===pos && e.from!==pos);
   const anchor=previous || incoming?.from;
@@ -153,6 +159,12 @@ function routeMapHTML() {
           <div><small>${pos==='finish'?'Terminal':'Current position'}</small><h2>${POSITIONS[pos]}</h2></div>
           <button data-act="map-star" aria-pressed="${favourite===pos}" aria-label="Favourite position">${favourite===pos?'★':'☆'}</button>
         </div>
+        ${landings.length?`<div class="spotlight">
+          <div class="bench-top"><b>${escapeHtml(focused.name)}</b><button class="text-action" data-act="clear-focus">Close</button></div>
+          <small>Possible landings · ${STATE_LABELS[moveState(focused.id)]}</small>
+          ${landings.map(e=>`<div class="bench-top"><button data-act="route-go" data-pos="${e.to}">→ ${POSITIONS[e.to]}</button>
+          ${book.edges.some(x=>sameEdge(x,e))?'<small>Saved</small>':`<button data-act="edge-save" data-from="${pos}" data-id="${escapeHtml(e.id)}" data-to="${e.to}" data-index="-1">＋ Save</button>`}</div>`).join('')}
+        </div>`:''}
         ${pos==='finish'?'<p>End of this route. Choose a position to explore another path.</p>':`
         <div class="path-label">${saved.length?'Saved connections · '+saved.length:'Suggested options · No saved route'}</div>
         <ol class="path-branches">${options.slice(0,ui.showAll?undefined:3).map(e=>routeOption(e,!!saved.length)).join('')}</ol>
@@ -204,6 +216,14 @@ function routeActions() { return {
       <div class="sheet-actions"><button class="btn" data-act="sheet-close">Done</button></div>`);
  },
  'map-root':el=>{if(draft) closeSheet();gotoPosition(el.dataset.pos,true);},
+ 'focus-move':el=>{
+   const {pos,id}=el.dataset;
+   closeSheet();
+   gotoPosition(pos,true);
+   ui.spotlight=id;
+   renderScreen();
+ },
+ 'clear-focus':()=>{ui.spotlight=null;renderScreen();},
  'route-go':el=>gotoPosition(el.dataset.pos),
  'map-back':el=>{ui.mapPath=ui.mapPath.slice(0,Number(el.dataset.i)+1);gotoPosition(ui.mapPath.pop());},
  'map-star':()=>{
@@ -245,7 +265,9 @@ function routeActions() { return {
 
 function movePathHTML(m) {
   const from=positionFor(m);
-  const path=from?`<button data-act="map-root" data-pos="${from}">${(TECH.get(m.id)?.from||[from]).map(p=>POSITIONS[p]).join(' / ')} → ${(TECH.get(m.id)?.to||[m.placement.to]).map(p=>POSITIONS[p]).join(' / ')}<small>Show on map →</small></button>`:'';
+  const fromOptions=TECH.get(m.id)?.from || [from];
+  const path=from?`<button data-act="focus-move" data-id="${escapeHtml(m.id)}" data-pos="${from}">${POSITIONS[from]} → ${(TECH.get(m.id)?.to||[m.placement.to]).map(p=>POSITIONS[p]).join(' / ')}<small>Show on map →</small></button>
+    ${fromOptions.slice(1).map(pos=>`<button data-act="focus-move" data-id="${escapeHtml(m.id)}" data-pos="${pos}">Also from ${POSITIONS[pos]} →</button>`).join('')}`:'';
   const menu=(id,selected)=>`<select id="${id}" aria-label="${id==='placeFrom'?'Start position':'End position'}"><option value="">Choose position</option>
     ${Object.entries(POSITIONS).filter(([k])=>id==='placeTo'||k!=='finish').map(([k,name])=>`<option value="${k}" ${selected===k?'selected':''}>${name}</option>`).join('')}</select>`;
   const placement=state.customMoves.some(c=>c.id===m.id)?`<details><summary>${from?'Edit':'Assign'} position</summary>

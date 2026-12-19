@@ -882,3 +882,21 @@ test('schema 5 stays byte-identical on load and preserves an exact snapshot befo
   }
 });
 
+test('an interrupted Phase 1 edit inherits historical cells before a first new tap',()=>{
+  const {run}=boot({...v4,sessions:[{id:'a',date:'2026-09-30',rolls:{peer:{even:'2'},higher:{other:true}}}]});
+  run("const old=newSessionDraft('a');delete old.rolls;storeDraft(old);const resumed=recoveredDraft('a')");
+  assert.equal(run('recorded(resumed.rolls)'),2);
+  run("changeGrid(resumed,'plus','peer','even')");
+  assert.deepEqual(run('buildSessionUpdate(resumed).sessions[0].rolls'),{peer:{even:3},higher:{other:true}});
+  assert.equal(run("recorded(state.sessions[0].rolls)"),2);
+});
+
+test('rolling context links only eligible logs and remains separate from skills and attendance',()=>{
+  const {run}=coachingApp(4);
+  run("state.sessions.forEach(s=>s.rolls={peer:{even:2}});state.sessions[0].discipline='unknown'");
+  assert.equal(run("coachFindings().find(i=>i.id==='rounds/peer').logs.length"),3);
+  assert.equal(run('development().coverage'),0);
+  assert.equal(run('totals(state.sessions).counted'),0);
+  run("state.sessions[1].discipline='gi'");
+  assert.equal(run("coachFindings().some(i=>i.id==='rounds/peer')"),false);
+});

@@ -2,11 +2,11 @@
    App files are network-first: online you always get the latest version,
    offline you get the last cached copy.
    Your training data lives in localStorage and is never touched here. */
-const CACHE = 'matlog-v13';
+const CACHE = 'matlog-v14';
 const CORE = [
-  './', './index.html', './manifest.webmanifest', './css/app.css?v=13',
-  './js/data.js?v=13', './js/catalogue.js?v=13', './js/routes.js?v=13', './js/development.js?v=13', './js/intelligence.js?v=13', './js/store.js?v=13', './js/analytics.js?v=13', './js/charts.js?v=13',
-  './js/ui.js?v=13', './js/screens.js?v=13', './js/tools.js?v=13', './js/rounds.js?v=13', './js/sessions.js?v=13', './js/logger.js?v=13', './js/journey.js?v=13', './js/coach.js?v=13', './js/home.js?v=13', './js/main.js?v=13',
+  './', './index.html', './manifest.webmanifest', './css/app.css?v=14',
+  './js/data.js?v=14', './js/catalogue.js?v=14', './js/routes.js?v=14', './js/development.js?v=14', './js/intelligence.js?v=14', './js/store.js?v=14', './js/analytics.js?v=14', './js/charts.js?v=14',
+  './js/ui.js?v=14', './js/screens.js?v=14', './js/tools.js?v=14', './js/rounds.js?v=14', './js/sessions.js?v=14', './js/logger.js?v=14', './js/journey.js?v=14', './js/coach.js?v=14', './js/home.js?v=14', './js/main.js?v=14',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon.svg',
 ];
 

@@ -413,8 +413,8 @@ function rollStats(sessions) {
   const out = {};
   ROLL_LEVELS.forEach(l => { out[l.id] = { win: 0, even: 0, loss: 0, n: 0, score: 0 }; });
   sessions.forEach(s => Object.entries(s.rolls || {}).forEach(([lvl, r]) => {
-    if (!out[lvl]) return;
-    ['win', 'even', 'loss'].forEach(k => { out[lvl][k] += r[k] || 0; });
+    if (!Object.hasOwn(out,lvl)) return;
+    ['win', 'even', 'loss'].forEach(k => { out[lvl][k] += roundCell(s.rolls,lvl,k); });
   }));
   Object.entries(out).forEach(([lvl, o]) => {
     o.n = o.win + o.even + o.loss;
@@ -543,7 +543,7 @@ function reportData() {
     perWeek12: r.perWeek12,
     sampleSize: recent.length, topWork: tagCounts(recent,confirmedTags).slice(0, 4),
     taps: tapSummary(state.taps.filter(t => t.date && daysBetween(t.date, todayISO()) <= 120)),
-    rolls: rollStats(recentSessions(90)),
+    rolls: rollStats(recentSessions(90).filter(s=>disciplineOf(s)==='nogi')),
     positional: positionalStats(recentSessions(120)),
     gameplan: GAMEPLAN_POSITIONS.map(p => ({ p, moves: (state.gameplan[p.id]?.moves || []).map(id => moveById(id)?.name).filter(Boolean), note: state.gameplan[p.id]?.note || '' })),
     focus: state.focus.map(f => ({ f, st: focusStats(f) })),
