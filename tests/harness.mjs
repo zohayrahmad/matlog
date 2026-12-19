@@ -5,13 +5,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export function loadApp(initialStorage = {}, now) {
+export function loadApp(initialStorage = {}, now, failKey) {
   const store = { ...initialStorage };
   const ctx = {
     console,
     localStorage: {
       getItem: k => (k in store ? store[k] : null),
-      setItem: (k, v) => { store[k] = String(v); },
+      setItem: (k, v) => { if (k === failKey) throw Error('quota'); store[k] = String(v); },
       removeItem: k => { delete store[k]; },
     },
   };
@@ -21,10 +21,10 @@ export function loadApp(initialStorage = {}, now) {
       globalThis.Date = class extends R { constructor(...a) { if (a.length) super(...a); else super(T); } static now() { return T; } };
     })();`, ctx);
   }
-  for (const f of ['js/data.js', 'js/store.js', 'js/analytics.js']) {
+  for (const f of ['js/data.js', 'js/catalogue.js', 'js/routes.js', 'js/development.js', 'js/intelligence.js', 'js/web.js', 'js/webview.js', 'js/livetime.js', 'js/career.js', 'js/store.js', 'js/analytics.js', 'js/rounds.js', 'js/sessions.js', 'js/journey.js', 'js/coach.js']) {
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
   }
   // JSON round-trip so results are plain objects from this realm (deepStrictEqual-friendly)
-  const run = code => { const v = vm.runInContext(code, ctx); return v === undefined ? v : JSON.parse(JSON.stringify(v)); };
+  const run = code => { const v = vm.runInContext(code, ctx); return v === undefined || typeof v === 'function' ? v : JSON.parse(JSON.stringify(v)); };
   return { ctx, store, run };
 }

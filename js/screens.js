@@ -7,23 +7,30 @@
    ========================================================= */
 function sessionCardHTML(s) {
   const d = new Date(fromISODate(s.date));
-  const type = SESSION_TYPES.find(t => t.id === s.type);
-  const title = s.covered || (s.legacy && s.legacy.taught) || (s.type === 'open' ? 'Open mat' : 'Session');
-  const note = s.workOnNote || s.notes;
+  const type = sessionTypeLabel(s.type);
+  const events = state.taps.filter(t => t.sessionId === s.id);
+  const taps = tapText(s.tapCoverage, events);
+  const title = s.covered || (s.legacy && s.legacy.taught) || type;
+  const note = s.notes || s.workOnNote || s.workedNote;
   return `
     <button class="session" data-act="log-edit" data-id="${s.id}">
       <div class="date-tile"><div class="d">${d.getDate()}</div><div class="w">${d.toLocaleDateString('en-GB', { weekday: 'short' })}</div></div>
       <div style="min-width:0">
         <div class="top">
-          ${s.type !== 'class' ? `<span class="tag type">${type ? type.label : s.type}</span>` : ''}
-          <span class="meta">${s.minutes} min · ${s.spars || 0} rounds</span>
-          ${s.feel ? `<span class="feel-mini" title="${FEEL[s.feel].label}">${[1, 2, 3, 4].map(i => `<i class="${i <= s.feel ? 'f' : ''}"></i>`).join('')}</span>` : ''}
+          ${title !== type ? `<span class="tag type">${escapeHtml(type)}</span>` : ''}
+          <span class="meta">${[s.minutes != null && s.minutes + ' min', roundText(s), disciplineOf(s) === 'unknown' && 'Discipline unconfirmed', disciplineOf(s) === 'gi' && 'Gi'].filter(Boolean).join(' · ')}</span>
+          ${s.rollFeel ? `<span class="tag type">${ROLL_FEELS[s.rollFeel]}</span>` : s.feel ? `<span class="feel-mini" title="${FEEL[s.feel].label}">${[1, 2, 3, 4].map(i => `<i class="${i <= s.feel ? 'f' : ''}"></i>`).join('')}</span>` : ''}
         </div>
+        ${s.spars?`<div class="note">${timingText(s)}${liveSeconds(s)!=null?' · calculated':''}</div>`:''}
         <div class="covered">${escapeHtml(title)}</div>
         ${note ? `<div class="note">${escapeHtml(note)}</div>` : ''}
+        ${taps ? `<div class="note">${escapeHtml(taps)}</div>` : ''}
+        ${s.opponents?.length ? `<div class="note">${s.opponents.map(x => escapeHtml(OPPONENTS[x] || beltInfo(x).name)).join(' · ')}</div>` : ''}
+        ${s.worked?.length ? `<div class="note">Worked · ${escapeHtml(s.worked.map(tagLabel).join(', '))}</div>` : ''}
+        ${s.moves?.length ? `<div class="note">${s.moves.map(id => escapeHtml(moveById(id)?.name || id) + (s.liveMoves?.includes(id) ? ' (live)' : '')).join(' · ')}</div>` : ''}
         ${sessionEvidenceLine(s)}
         ${(s.workOn || []).length || s.injury ? `<div class="tags">
-          ${(s.workOn || []).map(t => `<span class="tag work">${tagLabel(t)}</span>`).join('')}
+          ${(s.workOn || []).map(t => `<span class="tag work">${escapeHtml(tagLabel(t))}</span>`).join('')}
           ${s.injury ? `<span class="tag inj">${escapeHtml(s.injury)}</span>` : ''}
         </div>` : ''}
       </div>
@@ -33,9 +40,9 @@ function sessionCardHTML(s) {
 function sessionEvidenceLine(s) {
   const parts = [];
   ROLL_LEVELS.forEach(l => {
-    const r = (s.rolls || {})[l.id];
-    if (!r) return;
-    parts.push(`vs ${l.short.toLowerCase()} ${r.win || 0}-${r.even || 0}-${r.loss || 0}`);
+    if (!recorded(s.rolls,[l.id])) return;
+    const [loss,even,win]=Object.keys(OUTCOMES).map(key=>roundCell(s.rolls,l.id,key));
+    parts.push(`vs ${l.short.toLowerCase()} ${loss} lost, ${even} even, ${win} controlled`);
   });
   if ((s.positional || []).length) {
     const w = s.positional.filter(p => p.result === 'win').length;
@@ -45,63 +52,173 @@ function sessionEvidenceLine(s) {
   return parts.length ? `<div class="note">${parts.join(' · ')}</div>` : '';
 }
 
-function logListHTML() {
-  const q = ui.logSearch.trim().toLowerCase();
-  const list = q
-    ? state.sessions.filter(s => [s.covered, s.notes, s.workOnNote, s.injury, ...(s.workOn || []).map(tagLabel), ...(s.moves || []).map(id => moveById(id)?.name)]
-        .filter(Boolean).join(' ').toLowerCase().includes(q))
-    : state.sessions;
-  if (!list.length) {
-    return q ? `<div class="empty-state">No sessions match "${escapeHtml(q)}".</div>`
-             : `<div class="empty-state"><div class="big">No sessions yet</div>Tap the + button after training. It takes 30 seconds.</div>`;
-  }
-  let out = '', month = '';
-  list.forEach(s => {
-    const m = s.date.slice(0, 7);
-    if (m !== month) {
-      month = m;
-      const t = totals(list.filter(x => x.date.startsWith(m)));
-      out += `<div class="month-head">${formatMonthYear(s.date)}<span>${t.count} sessions · ${t.hours.toFixed(1)}h</span></div>`;
-    }
-    out += sessionCardHTML(s);
-  });
-  return out;
-}
-
-function renderLog() {
-  const all = totals(state.sessions);
-  const m = monthStart(todayISO());
-  const month = totals(sessionsBetween(m, addMonths(m, 1)));
-  return `
-    <h1 class="screen-title">Training log</h1>
-    <p class="screen-sub">${all.count} sessions · ${all.hours.toFixed(0)} hours · ${all.rounds} rounds</p>
-    <div class="grid-3" style="margin-bottom:12px">
-      <div class="stat"><div class="v">${month.count}</div><div class="l">This month</div></div>
-      <div class="stat"><div class="v">${month.hours.toFixed(1)}<span class="u">h</span></div><div class="l">Mat time</div></div>
-      <div class="stat"><div class="v">${weekStreak()}</div><div class="l">Week streak</div></div>
-    </div>
-    <div class="card">
-      <div class="card-title">Last 18 weeks</div>
-      ${heatmapHTML(18)}
-    </div>
-    <input type="search" data-input="log-search" value="${escapeHtml(ui.logSearch)}" placeholder="Search sessions, moves, notes…" style="margin:6px 0 4px">
-    <div id="logList">${logListHTML()}</div>
-  `;
-}
-
 /* =========================================================
    SKILLS: game plan + library
    ========================================================= */
 function renderSkills() {
-  return `
-    <h1 class="screen-title">Skills</h1>
-    <p class="screen-sub">${ui.skillsTab === 'plan' ? 'Your go-to moves from every key position. Blue belts have an answer everywhere.' : 'Rate each move honestly. It drives your readiness score.'}</p>
-    <div class="seg" style="margin-bottom:16px">
-      <button class="${ui.skillsTab === 'plan' ? 'on' : ''}" data-act="skills-tab" data-v="plan">Game plan</button>
-      <button class="${ui.skillsTab === 'library' ? 'on' : ''}" data-act="skills-tab" data-v="library">Library</button>
+  const tab=ui.skillsTab;
+  return `<div class="game-heading">
+    <h1 class="screen-title">${tab==='map'?'Move web':tab==='plan'?'My plans':'Library'}</h1>
+    <div class="switcher">${['map','library'].map(v=>`<button data-act="skills-tab" data-v="${v}" aria-pressed="${v===tab}" >${v==='map'?'Web':capitalize(v)}</button>`).join('')}</div>
     </div>
-    ${ui.skillsTab === 'plan' ? gameplanHTML() : libraryHTML()}
-  `;
+    ${tab==='map' ? routeMapHTML() : tab==='plan'?gameplanHTML(): libraryHTML()}`;
+}
+
+function libraryOverviewHTML() {
+  const levels = getAllMoves().map(m => moveState(m.id));
+  const counts = [1, 3, 4].map(n => levels.filter(s => s >= n).length);
+  return `<div class="game-stats">
+    <div><b>${counts[0]}</b><span> / ${levels.length}</span><small>Assessed</small></div>
+    <div><b>${counts[1]}</b><small>In rolls or higher</small></div>
+    <div><b>${counts[2]}</b><small>Reliable</small></div>
+  </div>
+  <div class="coverage" aria-hidden="true">${levels.map((_, i) => `<i class="${i < counts[0] ? 'filled' : ''}"></i>`).join('')}</div>`;
+}
+
+function libraryCategories() {
+  return [...new Set([...CATEGORIES, ...state.customMoves.map(m => m.cat)])];
+}
+
+function levelMark(level) {
+  return `<span class="level-mark level-${level}" aria-hidden="true">${[1,2,3,4].map(n =>
+    `<i class="${level >= n ? 'filled' : ''}"></i>`).join('')}</span>`;
+}
+
+function libListHTML() {
+  const words = ui.libSearch.toLowerCase().trim().split(/[\s/-]+/);
+  const all = getAllMoves().filter(m => {
+    if (ui.scope==='core' && !m.core || ui.scope==='wish' && !state.moves[m.id]?.wish) return false;
+    const positions=TECH.has(m.id)?[...m.from,...m.to]:m.placement?[m.placement.from,m.placement.to]:[];
+    if (ui.libPos!=='all' && !positions.includes(ui.libPos)) return false;
+    if (ui.libStage !== 'all' && moveState(m.id) !== Number(ui.libStage)) return false;
+    const text = [m.name, m.cat, ...positions.map(p=>webPositions()[p]), ...(Array.isArray(m.aliases) ? m.aliases : [])].join(' ').toLowerCase();
+    return words.every(word => text.includes(word));
+  });
+  const cats = ui.libFilter === 'all' ? libraryCategories() : [ui.libFilter];
+  const html = cats.map(cat => {
+    const moves = all.filter(m => m.cat === cat);
+    if (!moves.length) return '';
+    return `<section class="move-group">
+      <h2>${escapeHtml(CATEGORY_SHORT[cat] || cat)}<span>${moves.length}</span></h2>
+      ${moves.map(m => {
+        const level = moveState(m.id);
+        const details = state.moves[m.id];
+        return `<div class="library-line"><button class="move-row" data-act="move-open" data-id="${escapeHtml(m.id)}">
+          <span class="move-name">${escapeHtml(m.name)}${details.notes || details.link ? ICON.doc : ''}</span>
+          <span class="move-level level-${level}">${STATE_LABELS[level]} ${levelMark(level)}</span>
+        </button><button class="wish" data-act="wish" data-id="${escapeHtml(m.id)}" aria-pressed="${!!details.wish}" aria-label="Wishlist ${escapeHtml(m.name)}">${details.wish?'♥':'♡'}</button></div>`;
+      }).join('')}</section>`;
+  }).join('');
+  return html || `<div class="empty-state"><b>No matching moves</b>
+    <button class="text-action" data-act="lib-reset">Clear search and filters</button></div>`;
+}
+
+function filterMenu(key, title, options) {
+  const display = options.find(([v]) => v === ui[key])?.[1] || title;
+  return `<label class="filter-menu ${ui[key] !== 'all' ? 'active' : ''}">
+    <span>${escapeHtml(display)}</span>${ICON.chev}
+    <select aria-label="${title}" data-filter="${key}">
+      ${options.map(([value, label]) => `<option value="${escapeHtml(value)}" ${ui[key] === value ? 'selected' : ''}>${escapeHtml(label)}</option>`).join('')}
+    </select>
+  </label>`;
+}
+
+function libraryHTML() {
+  return `<div id="libraryOverview">${libraryOverviewHTML()}</div>
+    <div class="library-tools">
+      <div class="scope">${[['core','Blue Belt Core'],['all','All techniques'],['wish','Wishlist']].map(([v,label])=>`<button data-act="library-scope" data-v="${v}" aria-pressed="${ui.scope===v}">${label}</button>`).join('')}</div>
+      <label class="library-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
+        <input type="search" data-input="lib-search" value="${escapeHtml(ui.libSearch)}" placeholder="Search techniques" aria-label="Search techniques">
+      </label>
+      <div class="library-filters">
+        ${filterMenu('libPos','Position',[['all','Position'],...Object.entries(webPositions())])}
+        ${filterMenu('libFilter', 'All areas', [['all', 'All areas'], ...libraryCategories().map(c => [c, CATEGORY_SHORT[c] || c])])}
+        ${filterMenu('libStage', 'All stages', [['all', 'All stages'], ...STATE_LABELS.map((s,i) => [String(i),s])])}
+        <button class="text-action" data-act="custom-new">${ICON.plus} Add move</button>
+      </div>
+    </div>
+    <div id="libList">${libListHTML()}</div>`;
+}
+
+const ratingKinds = {
+  assessment: 'Assessment', correction: 'Correction', reset: 'Cleared',
+  progress: 'Progress', reassessment: 'Reassessment',
+};
+
+
+function moveHistoryHTML(id) {
+  const history = ratingHistory(id);
+  const baseline = history[0]?.from ?? moveState(id);
+  return `<div class="history-list">
+    ${[...history].reverse().map((event, i) => {
+      const session = state.sessions.find(s => s.id === event.sessionId);
+      return `<div class="rating-event">
+        <div class="event-top">
+          <time datetime="${event.date}">${ratingDate(event.date)}</time>
+          ${i === 0 ? '<button class="text-action" data-act="undo-rating">Undo</button>' : ''}
+        </div>
+        <b>${STATE_LABELS[event.from]} → ${STATE_LABELS[event.to]}</b>
+        <div>${history[history.length - i]?.kind === 'correction' ? 'Corrected' : ratingKinds[event.kind]} · ${event.source === 'manual' ? 'Manual' : 'Session'}${session
+          ? ` · <button class="text-action" data-act="log-edit" data-id="${escapeHtml(session.id)}">View log</button>` : ''}</div>
+      </div>`;
+    }).join('')}
+    ${baseline ? `<div class="rating-event"><b>${STATE_LABELS[baseline]}</b><div>Self-rated baseline · Date unknown</div></div>` : ''}
+    ${!baseline && !history.length ? '<p>Your first rating will appear here.</p>' : ''}
+  </div>`;
+}
+
+function moveNotesHTML(m) {
+  const { notes, link } = draft;
+  const practice = movePractice()[m.id];
+  const used = GAMEPLAN_POSITIONS.filter(p => state.gameplan[p.id]?.moves?.includes(m.id));
+  return `<div class="move-notes">
+    <label class="field"><span class="lbl">Personal notes</span>
+      <textarea data-bind="notes" placeholder="A cue or an instructor’s correction">${escapeHtml(notes)}</textarea>
+    </label>
+    <label class="field"><span class="lbl">Instructional link</span>
+      <input type="url" data-bind="link" value="${escapeHtml(link)}" placeholder="https://…" autocapitalize="none" spellcheck="false">
+    </label>
+    ${/^https?:\/\//i.test(link) ? `<a class="text-action" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">Open saved link ↗</a>` : ''}
+    <button class="btn accent block" data-act="save-move">Save notes &amp; link</button>
+    ${practice ? `<p>Last practised ${ratingDate(practice.last)} · ${practice.count} entries</p>` : ''}
+    ${used.length ? `<p>Game plan · ${used.map(p => p.label).join(', ')}</p>` : ''}
+    ${state.customMoves.some(c => c.id === m.id) ? '<button class="btn danger block" data-act="delete-move">Delete custom move</button>' : ''}
+  </div>`;
+}
+
+function moveSheetHTML() {
+  const { id, pane } = draft;
+  const m = moveById(id);
+  const level = moveState(id);
+  const last = ratingHistory(id).at(-1);
+  return `<div class="move-editor">
+    <div class="editor-title">
+      <div><div class="eyebrow">${escapeHtml(CATEGORY_SHORT[m.cat] || m.cat)}</div>
+        <h2 class="sheet-title">${escapeHtml(m.name)}</h2>
+      </div>
+      <button class="icon-btn" data-act="sheet-close" aria-label="Close technique"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="seg">${[['stage','Stage'], ['notes','Notes & link'], ['history','History']].map(([key, label]) =>
+      `<button class="${pane === key ? 'on' : ''}" aria-pressed="${pane === key}" data-act="move-pane" data-v="${key}">${label}</button>`
+    ).join('')}</div>
+    ${pane === 'history' ? moveHistoryHTML(id) : pane === 'notes' ? moveNotesHTML(m) : `
+    <div class="profile-path">${movePathHTML(m)}</div>
+    <div class="picker-heading">Tap a stage to save</div>
+    <div class="stage-picker">
+      ${STATE_LABELS.map((name, i) => `<button class="level-${i}" data-act="m-state" data-v="${i}" aria-pressed="${i === level}">
+        ${levelMark(i)}<span><strong>${name}</strong><small>${i === 0 && level ? 'Clear rating and keep history' : STATE_HINTS[i]}</small></span>
+        ${i === level ? ICON.check : ''}
+      </button>`).join('')}
+    </div>
+    ${level || last ? `<label class="correction"><input type="checkbox" data-input="correction">Correct a previous rating</label>` : ''}
+    <div class="rating-stamp">${last ? `${ratingKinds[last.kind]} · ${ratingDate(last.date)}` : level ? 'Self-rated baseline · Date unknown' : 'No previous rating'}</div>
+    <div class="profile-actions">
+      <button class="text-action" data-act="wish" data-id="${id}">${state.moves[id].wish?'♥ Saved':'♡ Wishlist'}</button>
+      <button class="text-action" data-act="uneven" data-id="${id}">${state.moves[id].inconsistent?'✓ Inconsistent':'Mark inconsistent'}</button>
+    </div>${TECH.get(m.id)?.aliases.length?`<div class="caption">Also called ${escapeHtml(m.aliases.join(', '))}</div>`:''}
+    ${m.cue?`<p class="caption">${escapeHtml(m.cue)}</p>`:''}`}
+  </div>`;
 }
 
 function gameplanHTML() {
@@ -120,7 +237,7 @@ function gameplanHTML() {
     ${groups.map(([g, list]) => `
       <div class="gp-group">${g}</div>
       ${list.map(p => {
-        const plan = state.gameplan[p.id] || { moves: [], note: '' };
+        const plan = { moves: [], note: '', ...state.gameplan[p.id] };
         return `
           <button class="gp-pos" data-act="gp-open" data-id="${p.id}">
             <div class="head"><div><div class="name">${p.label}</div><div class="role">${p.role}</div></div><span class="chev">${ICON.chev}</span></div>
@@ -129,98 +246,6 @@ function gameplanHTML() {
           </button>`;
       }).join('')}
     `).join('')}
-  `;
-}
-
-function libraryOverviewHTML() {
-  const domains = domainScores();
-  return `
-    <div class="card">
-      <div class="card-title">Blue-belt core</div>
-      ${domains.map(d => `
-        <div class="hbar" data-tip="${escapeHtml(d.why)}">
-          <span>${d.label}</span><span class="val">${Math.round(d.pct * 100)}%</span>
-          ${meterHTML(d.pct)}
-        </div>`).join('')}
-    </div>`;
-}
-
-function libListHTML() {
-  const q = ui.libSearch.trim().toLowerCase();
-  const practice = movePractice();
-  const all = getAllMoves();
-  const cats = ui.libFilter === 'all' ? CATEGORIES : [ui.libFilter];
-  const core = new Set(READINESS.domains.flatMap(d => d.moves));
-  const html = cats.map(cat => {
-    const moves = all.filter(m => m.cat === cat && (!q || m.name.toLowerCase().includes(q)));
-    if (!moves.length) return '';
-    const solid = moves.filter(m => moveState(m.id) >= 3).length;
-    return `
-      <div class="month-head">${cat}<span>${solid}/${moves.length} in rolls+</span></div>
-      ${moves.map(m => {
-        const s = moveState(m.id);
-        const p = practice[m.id];
-        const sub = [core.has(m.id) ? 'Blue-belt core' : '', p ? `worked ${p.count}× · last ${formatShort(p.last)}` : '', m.id.startsWith('cm_') ? 'custom' : ''].filter(Boolean).join(' · ');
-        return `
-          <button class="list-row" data-act="move-open" data-id="${m.id}">
-            <div class="main"><div class="title">${escapeHtml(m.name)}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>
-            <span class="pill st-${s}">${STATE_LABELS[s]}</span>
-          </button>`;
-      }).join('')}`;
-  }).join('');
-  return html || `<div class="empty-state">No moves match "${escapeHtml(q)}".</div>`;
-}
-
-function libraryHTML() {
-  return `
-    ${libraryOverviewHTML()}
-    <input type="search" data-input="lib-search" value="${escapeHtml(ui.libSearch)}" placeholder="Search moves…" style="margin-bottom:10px">
-    <div class="chips scroll" style="margin-bottom:6px">
-      ${chip('All', ui.libFilter === 'all', 'data-act="lib-filter" data-v="all"')}
-      ${CATEGORIES.map(c => chip(CATEGORY_SHORT[c], ui.libFilter === c, `data-act="lib-filter" data-v="${escapeHtml(c)}"`)).join('')}
-    </div>
-    <div id="libList">${libListHTML()}</div>
-    <button class="btn ghost block sm" data-act="custom-new" style="margin-top:14px">+ Add custom move</button>
-  `;
-}
-
-/* ---------- move sheet ---------- */
-function moveSheetHTML() {
-  const d = draft;
-  const m = moveById(d.id);
-  const p = movePractice()[d.id];
-  const core = READINESS.domains.find(x => x.moves.includes(d.id));
-  const usedIn = GAMEPLAN_POSITIONS.filter(pos => (state.gameplan[pos.id]?.moves || []).includes(d.id));
-  return `
-    <h2 class="sheet-title">${escapeHtml(m.name)}</h2>
-    <p class="sheet-sub">${m.cat}${core ? ` · counts towards <b>${core.label}</b>` : ''}</p>
-    <div class="field">
-      <div class="lbl">Where is it at?</div>
-      <div class="state-picker">
-        ${STATE_LABELS.map((l, i) => `
-          <button type="button" class="${d.state === i ? 'on' : ''}" data-act="m-state" data-v="${i}">
-            <span><b>${l}</b></span><span class="h">${STATE_HINTS[i]}</span>
-          </button>`).join('')}
-      </div>
-    </div>
-    <label class="field">
-      <div class="lbl">Cues &amp; details <span class="opt">optional</span></div>
-      <textarea data-bind="notes" placeholder="Key details, common mistakes…">${escapeHtml(d.notes)}</textarea>
-    </label>
-    <label class="field">
-      <div class="lbl">Video link <span class="opt">optional</span></div>
-      <input type="url" data-bind="link" value="${escapeHtml(d.link)}" placeholder="https://…">
-    </label>
-    ${d.link ? `<a href="${escapeHtml(d.link)}" target="_blank" rel="noopener" class="btn ghost sm block" style="margin:-6px 0 16px">Open video ↗</a>` : ''}
-    <div class="small muted" style="margin-bottom:6px">
-      ${p ? `Worked in ${p.count} session${p.count === 1 ? '' : 's'}, last on ${formatDate(p.last)}.` : 'Not tagged in any session yet.'}
-      ${usedIn.length ? ` In your game plan: ${usedIn.map(x => x.label).join(', ')}.` : ''}
-    </div>
-    <div class="sheet-actions">
-      <button type="button" class="btn ghost" data-act="sheet-close">Cancel</button>
-      <button type="button" class="btn accent" data-act="save-move">Save</button>
-    </div>
-    ${d.id.startsWith('cm_') ? `<button type="button" class="btn danger block sm" data-act="delete-move" style="margin-top:12px">Delete custom move</button>` : ''}
   `;
 }
 
@@ -269,11 +294,11 @@ function gpSheetHTML() {
 function focusSheetHTML() {
   return `
     <h2 class="sheet-title">${draft.id ? 'Edit focus' : 'New focus'}</h2>
-    <p class="sheet-sub">One specific thing to hunt for in live rounds. You'll mark tried/worked each time you log.</p>
+    <p class="sheet-sub">A reminder for when the position comes up.</p>
     <label class="field"><div class="lbl">Focus</div><input type="text" data-bind="theme" value="${escapeHtml(draft.theme)}" placeholder="e.g. Elbow-knee escape from mount"></label>
-    <label class="field"><div class="lbl">What success looks like <span class="opt">optional</span></div><textarea data-bind="success" placeholder="e.g. Escape mount twice a session against people my size">${escapeHtml(draft.success)}</textarea></label>
+    <label class="field"><div class="lbl">What success looks like <span class="opt">optional</span></div><textarea data-bind="success" placeholder="e.g. Make space for my knee before turning">${escapeHtml(draft.success)}</textarea></label>
     <div class="field"><div class="lbl">Ideas</div><div class="chips">
-      ${nextSessionPlan().filter(p => p.kind !== 'Hunt' && p.kind !== 'Start').map(p => chip(escapeHtml(p.text), false, `data-act="d-set" data-k="theme" data-v="${escapeHtml(p.text)}"`)).join('') || '<span class="small muted">Log a few sessions and suggestions appear here.</span>'}
+      ${coachFindings().filter(f => f.group === 'patterns' && !f.followUp).map(f => ({text:f.suggestion})).map(p => chip(escapeHtml(p.text), false, `data-act="d-set" data-k="theme" data-v="${escapeHtml(p.text)}"`)).join('') || '<span class="small muted">Log a few sessions and suggestions appear here.</span>'}
     </div></div>
     <div class="sheet-actions">
       <button type="button" class="btn ghost" data-act="sheet-close">Cancel</button>
@@ -285,36 +310,30 @@ function focusSheetHTML() {
 /* =========================================================
    REVIEW
    ========================================================= */
-function deltaHTML(cur, prev, fmt = v => v) {
-  if (prev == null || cur == null) return '';
-  const d = cur - prev;
-  if (Math.abs(d) < 0.05) return '<span class="delta">=</span>';
-  return `<span class="delta ${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : '−'}${fmt(Math.abs(d))}</span>`;
-}
-
 function reviewEvidenceHTML(r) {
-  const rl = ROLL_LEVELS.filter(l => r.rolls[l.id].n);
   const ps = POSITIONAL.filter(p => r.positional[p.id]);
-  if (!rl.length && !ps.length && !r.drills) return '';
+  if (!ps.length && !r.drills) return '';
   return `<div class="card"><div class="card-title">Live evidence</div>
-    ${rl.map(l => { const x = r.rolls[l.id]; return `<div class="row between small" style="padding:4px 0"><span>vs ${l.label.toLowerCase()}</span><span><b style="color:var(--green)">${x.win}W</b> ${x.even}E <b style="color:var(--accent)">${x.loss}L</b></span></div>`; }).join('')}
     ${ps.map(p => { const x = r.positional[p.id]; return `<div class="row between small" style="padding:4px 0"><span>${p.label}</span><span>${x.win}/${x.n} ${p.win.toLowerCase()}</span></div>`; }).join('')}
     ${r.drills ? `<div class="small muted" style="margin-top:6px">${r.drills} drill session${r.drills > 1 ? 's' : ''} logged.</div>` : ''}
   </div>`;
 }
 
-function renderReview() {
+function trainingReviewHTML() {
   const r = buildReview(ui.reviewMode, ui.reviewAnchor);
   const isCurrent = r.from <= todayISO() && todayISO() < r.to;
   const label = ui.reviewMode === 'week'
     ? `${formatShort(r.from)} – ${formatShort(addDays(r.to, -1))}`
     : formatMonthYear(r.from);
+  const feelings = r.sessions.filter(s => disciplineOf(s) === 'nogi' && s.rollFeel);
+  const period=periodStats(r.from,r.to);
+  const current = period.volume;
   const note = (state.reviews[r.key] || {}).note || '';
-  const series = weeklySeries(12, ui.reviewMode === 'week' ? r.from : addDays(r.to, -1));
+  const series = weeklySeries(12, isCurrent ? todayISO() : addDays(r.to, -1));
 
   return `
-    <h1 class="screen-title">Review</h1>
-    <p class="screen-sub">Read it on Sunday. Set up next week in two minutes.</p>
+
+    ${homeRow('analytics','Training analytics','30 days · 90 days · Lifetime · Wrapped')}
     <div class="seg" style="margin-bottom:12px">
       <button class="${ui.reviewMode === 'week' ? 'on' : ''}" data-act="review-mode" data-v="week">Week</button>
       <button class="${ui.reviewMode === 'month' ? 'on' : ''}" data-act="review-mode" data-v="month">Month</button>
@@ -325,34 +344,32 @@ function renderReview() {
       <button class="icon-btn" data-act="review-step" data-d="1" aria-label="Next" ${isCurrent ? 'disabled style="opacity:.3"' : ''}>${ICON.next}</button>
     </div>
 
-    <div class="card" style="background:linear-gradient(135deg, var(--accent-soft), var(--blue-soft)); border-color:transparent">
-      <div style="font-family:var(--display); font-size:20px; font-weight:700; letter-spacing:-0.02em; line-height:1.3">${r.headline}</div>
+    <div class="period-stats">
+      <div><b>${current.count}${r.targetSessions ? `<small> / ${r.targetSessions}</small>` : ''}</b>Sessions</div>
+      <div><b>${current.timed ? current.hours.toFixed(1) + 'h' : '–'}</b>Mat time</div>
+      <div><b>${current.counted ? current.rounds + (current.partial ? '+' : '') : '–'}</b>Rounds</div>
     </div>
+    <p class="period-caption">No-gi${current.count < r.cur.count ? ` · ${current.count} of ${r.cur.count} logs confirmed` : ''}
+      ${current.count ? ` · Time in ${current.timed}/${current.count} · Rounds in ${current.counted}/${current.count}` : ''}
+    </p>
+    ${developmentReview(period)}
+    ${feelings.length ? `<p class="period-caption">Latest roll feel · ${ROLL_FEELS[feelings[0].rollFeel]} on ${formatShort(feelings[0].date)} · ${feelings.length}/${current.count} rated</p>` : ''}
+    ${r.previous ? `<p class="period-caption">Previous ${ui.reviewMode} · ${r.previous.count} of ${r.prev.count} logs confirmed no-gi</p>` : ''}
+    <section class="home-block">
+      <div class="home-title"><h2>Sessions per week</h2><span>No-gi · 12 weeks</span></div>
+      ${series.some(s=>s.sessions) ? `<button class="series-link" data-act="period-logs" data-from="${addDays(weekStart(isCurrent?todayISO():addDays(r.to,-1)),-77)}" data-to="${r.to}" aria-label="View source sessions">${weekBarsSVG(series)}</button>` : '<p class="period-caption">No confirmed sessions in these weeks.</p>'}
+    </section>
 
-    <div class="grid-2" style="margin-bottom:12px">
-      <div class="stat"><div class="v">${r.cur.count}<span class="u">/ ${r.targetSessions}</span>${deltaHTML(r.cur.count, r.prev.count)}</div><div class="l">Sessions vs target</div></div>
-      <div class="stat"><div class="v">${r.cur.hours.toFixed(1)}<span class="u">h</span>${deltaHTML(r.cur.hours, r.prev.hours, v => v.toFixed(1))}</div><div class="l">Mat time</div></div>
-      <div class="stat"><div class="v">${r.cur.rounds}${deltaHTML(r.cur.rounds, r.prev.rounds)}</div><div class="l">Live rounds</div></div>
-      <div class="stat"><div class="v" style="font-size:20px">${r.cur.avgFeel ? capitalize(feelWord(r.cur.avgFeel)) : '–'}</div><div class="l">How rolls felt</div></div>
-    </div>
-
-    <div class="card">
-      <div class="card-title">Sessions per week</div>
-      ${weekBarsSVG(series, state.goals.perWeek)}
-    </div>
-
-    ${r.changes.length ? `<div class="section-head"><h2>What changed</h2></div>
-      ${r.changes.map(c => `<div class="insight tone-${c.tone}"><span class="ic">${c.tone === 'good' ? '↑' : c.tone === 'warn' ? '!' : 'i'}</span><div>${c.text}</div></div>`).join('')}` : ''}
-
-    ${r.tags.length ? `<div class="card" style="margin-top:12px"><div class="card-title">What held you back</div>
-      ${hbarsHTML(r.tags.map(([t, n]) => [tagLabel(t), n, `${n} of ${r.cur.count} sessions`]))}</div>` : ''}
-
-    ${r.taps.inCount + r.taps.outCount ? `<div class="card"><div class="card-title">Taps</div>
+    ${r.cur.count ? `<div class="section-head"><h2>Training details</h2>
+      <button class="text-action" data-act="review-logs" data-date="${r.from}">All logs · ${r.cur.count} ${ICON.chev}</button></div>` : ''}
+    ${current.count < r.cur.count ? `<p class="period-caption">${trainingSummary(r.cur)} including historical records</p>` : ''}
+    ${period.taps.inCount + period.taps.outCount ? `<div class="card"><div class="card-title">Recorded taps</div><p class="small muted">Complete in ${period.complete}/${current.count} no-gi logs. Other counts may be partial.</p>
       <div class="grid-2">
-        <div><div class="small muted" style="margin-bottom:6px">Caught me · ${r.taps.inCount}</div>${hbarsHTML(r.taps.caughtBy.map(([k, n]) => [subLabel(k), n]), { cls: 'accent' })}</div>
-        <div><div class="small muted" style="margin-bottom:6px">I caught · ${r.taps.outCount}</div>${hbarsHTML(r.taps.caught.map(([k, n]) => [subLabel(k), n]), { cls: 'green' })}</div>
+        <div><div class="small muted" style="margin-bottom:6px">Caught me · ${period.taps.inCount}</div>${hbarsHTML(period.taps.caughtBy.map(([k, n]) => [subLabel(k), n]), { cls: 'accent' })}</div>
+        <div><div class="small muted" style="margin-bottom:6px">I caught · ${period.taps.outCount}</div>${hbarsHTML(period.taps.caught.map(([k, n]) => [subLabel(k), n]), { cls: 'green' })}</div>
       </div></div>` : ''}
 
+    ${roundReport(period.logs)}
     ${reviewEvidenceHTML(r)}
 
     ${r.focus.length ? `<div class="card"><div class="card-title">Focus</div>
@@ -365,7 +382,7 @@ function renderReview() {
       ${r.injuries.map(i => `<div class="small" style="padding:4px 0"><span class="tag inj">${escapeHtml(i.what)}</span> <span class="muted">${formatShort(i.date)}</span></div>`).join('')}
       ${r.notes.map(n => `<div class="small" style="padding:4px 0"><span class="muted">${formatShort(n.date)}</span> ${escapeHtml(n.text)}</div>`).join('')}</div>` : ''}
 
-    <div class="section-head"><h2>Plan for next week</h2></div>
+    <div class="section-head"><h2>Ideas for next time</h2></div>
     <div class="card">
       ${r.plan.map((p, i) => `<div class="plan-item"><span class="plan-kind k-${['hunt', 'fix', 'defend', 'revisit'][i % 4]}">${i + 1}</span><div class="plan-text" style="font-weight:500">${p}</div></div>`).join('')}
       <label class="field" style="margin:14px 0 0">
@@ -381,14 +398,14 @@ function renderReview() {
    ========================================================= */
 function pillarDetail(p, r) {
   switch (p.id) {
-    case 'time': return `${r.hours.toFixed(0)}h of ~${READINESS.hoursTarget}h, ${r.rounds} of ~${READINESS.roundsTarget} live rounds`;
-    case 'skill': return `Your ratings across ${READINESS.domains.reduce((a, d) => a + d.moves.length, 0)} blue-belt core moves`;
+    case 'time': return `Time recorded in ${r.all.timed}/${r.sessions} logs · Rounds in ${r.all.counted}/${r.sessions}`;
+    case 'skill': return `${r.assessed} rated out of ${READINESS.domains.reduce((a, d) => a + d.moves.length, 0)} blue-belt core moves`;
     case 'live': {
       const n = Object.values(r.rolls).reduce((a, x) => a + x.n, 0);
       const parts = [];
       if (n) parts.push(`${n} logged round${n > 1 ? 's' : ''} by level${n < 6 ? ' (6+ needed)' : ''}`);
       if (r.ratedCount) parts.push(`rolls felt ${feelWord(r.avgFeel)} (${r.ratedCount} rated${r.ratedCount < 3 ? ', 3+ needed' : ''})`);
-      return parts.length ? capitalize(parts.join(' · ')) + '.' : 'Log who you rolled with, or rate how rolls went. Until then the other pillars carry the weight.';
+      return parts.length ? capitalize(parts.join(' · ')) + '.' : 'No historical roll results. Overall feel in quick logs is recorded separately.';
     }
     case 'consistency': return `${r.perWeek12.toFixed(1)} sessions/week over the last 12 weeks (2+ is the norm)`;
   }
@@ -401,7 +418,7 @@ function liveEvidenceHTML(r) {
   const rollRows = ROLL_LEVELS.filter(l => r.rolls[l.id].n);
   if (!posRows.length && !rollRows.length) {
     return `<div class="section-head"><h2>Live evidence</h2></div>
-      <div class="card small muted">Log <b>who you rolled with</b> and <b>positional rounds</b> (both optional, in the log sheet) and real results start replacing self-ratings here.</div>`;
+      <div class="card small muted">No historical positional or partner-level results in this period. Quick logs keep the overall feel separate from partner groups.</div>`;
   }
   return `<div class="section-head"><h2>Live evidence</h2></div>
     ${rollRows.length ? `<div class="card"><div class="card-title">Rolls by level · last 90 days</div>
@@ -431,12 +448,12 @@ function renderProgress() {
 
   return `
     <div class="back-row">
-      <button class="icon-btn" data-act="go" data-to="home" aria-label="Back">${ICON.back}</button>
-      <span class="eyebrow">${nb ? nb.name + ' belt readiness' : 'Progress'}</span>
+      <button class="icon-btn" data-act="back" data-to="review" aria-label="Back">${ICON.back}</button>
+      <span class="eyebrow">Legacy assessment</span>
     </div>
     ${heroCard(r, { link: false })}
 
-    ${r.unratedNew ? `<button class="banner" data-act="rate-new"><div style="flex:1"><div class="t">${r.unratedNew} core moves unrated</div><div class="s">Your score is lower than it should be until you rate them.</div></div><span class="chev">${ICON.chev}</span></button>` : ''}
+    ${r.unratedCore ? `<button class="banner" data-act="unrated-moves"><div style="flex:1"><div class="t">${r.unratedCore} core moves unrated</div><div class="s">Browse all unrated moves. They stay outside the average.</div></div><span class="chev">${ICON.chev}</span></button>` : ''}
 
     <div class="card">
       <div class="card-title">What the score is made of</div>
@@ -446,30 +463,29 @@ function renderProgress() {
           ${meterHTML(p.score || 0, p.id === 'skill' ? '' : p.id === 'time' ? 'accent' : 'green')}
           <div class="detail">${pillarDetail(p, r)}</div>
         </div>`).join('')}
-      <div class="small muted">Actual rank: ${beltInfo().name}${state.stripes ? `, ${state.stripes} stripe${state.stripes > 1 ? 's' : ''}` : ''}. ${(r.monthsAtBelt).toFixed(0)} months at this belt. Promotion is always your coach's call. This shows where a typical academy would place you.</div>
+      <div class="small muted">Actual rank: ${beltInfo().name}${state.stripes ? `, ${state.stripes} stripe${state.stripes > 1 ? 's' : ''}` : ''}. ${(r.monthsAtBelt).toFixed(0)} months at this belt. Promotion is always your coach's call. The legacy score includes sessions with unconfirmed discipline. Scores from different assessment methods cannot be compared.</div>
     </div>
 
-    <div class="card">
+    ${pr.sample.timed ? `<div class="card">
       <div class="card-title">Mat-time benchmark (${READINESS.hoursTarget}h)</div>
       <div class="small" style="line-height:1.6">
-        <div class="row between"><span>At your last 8 weeks' pace (${pr.recentHoursPerWeek.toFixed(1)}h/wk)</span><b>${pr.hoursLeft <= 0 ? 'Reached' : pr.atRecent ? formatMonthYear(pr.atRecent) : 'Not moving'}</b></div>
-        <div class="row between"><span>At ${state.goals.perWeek}×/week</span><b>${pr.hoursLeft <= 0 ? 'Reached' : pr.atTarget ? formatMonthYear(pr.atTarget) : '–'}</b></div>
-        ${state.goals.rampTo > state.goals.perWeek ? `<div class="row between"><span>At ${state.goals.rampTo}×/week</span><b>${pr.hoursLeft <= 0 ? 'Reached' : pr.atRamp ? formatMonthYear(pr.atRamp) : '–'}</b></div>` : ''}
+        <div class="row between"><span>At your last 8 weeks' pace (${pr.recentHoursPerWeek.toFixed(1)}h/wk)</span><b>${pr.hoursLeft <= 0 ? 'Reached' : pr.atRecent ? formatMonthYear(pr.atRecent) : '–'}</b></div>
+        ${weeklyTarget() ? `<div class="row between"><span>At ${weeklyTarget()}×/week</span><b>${pr.hoursLeft <= 0 ? 'Reached' : pr.atTarget ? formatMonthYear(pr.atTarget) : '–'}</b></div>` : ''}
       </div>
-      <div class="small muted" style="margin-top:8px">${pr.hoursLeft.toFixed(0)} hours to go at ~${(pr.avgSessionHours * 60).toFixed(0)} min a session. Hours are the slow part; skills move faster when you train with intent.</div>
-    </div>
+      <div class="small muted" style="margin-top:8px">${pr.hoursLeft.toFixed(0)} hours to go at ~${(pr.avgSessionHours * 60).toFixed(0)} min a session (${pr.sample.timed}/${pr.sample.count} recent logs timed).</div>
+    </div>` : ''}
 
     <div class="section-head"><h2>Blue belt checklist</h2><span class="small muted">${met}/${r.checklist.length}</span></div>
     <div class="card">
       ${r.checklist.map(c => `
         <div class="check"><span class="ic s${c.status}">${c.status === 2 ? '✓' : c.status === 1 ? '~' : ''}</span><span>${c.label}${c.evidence ? `<br><span class="small muted">${escapeHtml(c.evidence)}</span>` : ''}</span><span class="grp">${c.group}</span></div>`).join('')}
-      <div class="small muted" style="margin-top:10px">✓ met · ~ getting there. Positional rounds and roll results override self-ratings once there's enough data.</div>
+      <div class="small muted" style="margin-top:10px">✓ met · ~ developing. Historical positional results and roll records contribute where available.</div>
     </div>
 
     <div class="section-head"><h2>Skill areas</h2></div>
     ${r.domains.map(d => `
       <div class="card tight">
-        <div class="row between"><b style="font-size:14px">${d.label}</b><span class="small muted">${Math.round(d.pct * 100)}% · weight ${Math.round(d.weight * 100)}%</span></div>
+        <div class="row between"><b style="font-size:14px">${d.label}</b><span class="small muted">${legacyPercent(d.pct)} · weight ${Math.round(d.weight * 100)}%</span></div>
         <div style="margin:8px 0">${meterHTML(d.pct)}</div>
         <div class="small muted">${d.why}${d.evidence ? ` · <b>based on ${d.evidence.reps} positional rounds</b> + your ratings` : ''}</div>
         ${d.pct < 1 ? `<div class="chips" style="margin-top:8px">${d.weakest.filter(w => w.move).map(w => `<button class="chip sm" data-act="move-open" data-id="${w.move.id}">${escapeHtml(w.move.name)} · ${STATE_LABELS[w.s]}</button>`).join('')}</div>` : ''}
@@ -495,7 +511,7 @@ function renderProgress() {
           <li><b>Consistency (10%).</b> Attendance is the most cited non-technical factor.</li>
         </ul>
         <p><b>Evidence beats self-rating.</b> With 5+ positional rounds in an area, real success rates make up 60% of that area's score. With 6+ logged rolls, results against higher, similar and newer partners make up most of the live score.</p>
-        <p>Predicted stripes use the common rule of thumb that each white-belt stripe is about 20% of the journey. Some gyms don't use stripes at all.</p>
+        <p>Unknown ratings are excluded. Areas without ratings or positional evidence have no weight.</p>
         <p class="small">Sources: ${READINESS.sources.map(s => `<a href="${s.url}" target="_blank" rel="noopener">${s.label}</a>`).join(' · ')}</p>
       </details>
     </div>
@@ -514,7 +530,7 @@ function settingsSheetHTML() {
     <p class="sheet-sub">Rank, weekly goal, look and your data.</p>
 
     <div class="grid-2">
-      <label class="field"><div class="lbl">Name <span class="opt">for reports</span></div><input type="text" data-bind="name" value="${escapeHtml(d.name)}" placeholder="Your name"></label>
+      <label class="field"><div class="lbl">Name <span class="opt">optional</span></div><input type="text" data-bind="name" value="${escapeHtml(d.name)}" placeholder="Your name"></label>
       <label class="field"><div class="lbl">Gym <span class="opt">optional</span></div><input type="text" data-bind="gym" value="${escapeHtml(d.gym)}" placeholder="Academy"></label>
     </div>
     <div class="field"><div class="lbl">Belt</div>
@@ -528,13 +544,8 @@ function settingsSheetHTML() {
       <label class="field"><div class="lbl">Started BJJ</div><input type="date" data-bind="started" value="${d.started}"></label>
     </div>
 
-    <div class="field"><div class="lbl">Weekly target</div>
-      <div class="inline-fields">
-        <div class="stepper"><button type="button" data-act="d-step" data-k="perWeek" data-d="-1" data-min="1">−</button><span class="val">${d.perWeek}</span><button type="button" data-act="d-step" data-k="perWeek" data-d="1" data-max="7">+</button></div>
-        <span class="small muted">now, ramping to</span>
-        <div class="stepper"><button type="button" data-act="d-step" data-k="rampTo" data-d="-1" data-min="1">−</button><span class="val">${d.rampTo}</span><button type="button" data-act="d-step" data-k="rampTo" data-d="1" data-max="7">+</button></div>
-      </div>
-      <div class="small muted" style="margin-top:6px">After 4 weeks in a row at your target, Mat Log will suggest ramping up.</div>
+    <div class="field"><div class="lbl">Weekly target <span class="opt">optional</span></div>
+      ${targetStepper(d.perWeek)}
     </div>
 
     <div class="field"><div class="lbl">Appearance</div>
@@ -556,5 +567,6 @@ function settingsSheetHTML() {
       <button type="button" class="btn ghost sm" data-act="backup">Back up</button>
       <button type="button" class="btn ghost sm" data-act="restore">Restore</button>
     </div>
+    ${recoveryOptions()}
   `;
 }

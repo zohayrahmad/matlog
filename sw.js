@@ -1,13 +1,13 @@
 /* Mat Log service worker.
    App files are network-first: online you always get the latest version,
-   offline you get the last cached copy. Fonts are cache-first.
+   offline you get the last cached copy.
    Your training data lives in localStorage and is never touched here. */
-const CACHE = 'matlog-v4';
+const CACHE = 'matlog-v18';
 const CORE = [
-  './', './index.html', './manifest.webmanifest', './css/app.css?v=4',
-  './js/data.js?v=4', './js/store.js?v=4', './js/analytics.js?v=4', './js/charts.js?v=4',
-  './js/ui.js?v=4', './js/screens.js?v=4', './js/tools.js?v=4', './js/main.js?v=4',
-  './icons/icon-192.png', './icons/apple-touch-icon.png', './icons/icon.svg',
+  './', './index.html', './manifest.webmanifest', './css/app.css?v=18',
+  './js/data.js?v=18', './js/catalogue.js?v=18', './js/routes.js?v=18', './js/development.js?v=18', './js/intelligence.js?v=18', './js/web.js?v=18', './js/webview.js?v=18', './js/livetime.js?v=18', './js/career.js?v=18', './js/store.js?v=18', './js/analytics.js?v=18', './js/charts.js?v=18',
+  './js/ui.js?v=18', './js/screens.js?v=18', './js/tools.js?v=18', './js/rounds.js?v=18', './js/sessions.js?v=18', './js/logger.js?v=18', './js/journey.js?v=18', './js/coach.js?v=18', './js/home.js?v=18', './js/main.js?v=18',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon.svg',
 ];
 
 self.addEventListener('install', e => {
@@ -17,7 +17,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => /^matlog-v[0-9]+$/.test(k) && k !== CACHE).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -42,20 +42,4 @@ self.addEventListener('fetch', e => {
     );
     return;
   }
-
-  // third-party (fonts): cache-first, refresh in the background
-  e.respondWith(
-    caches.match(req).then(cached => {
-      const network = fetch(req)
-        .then(res => {
-          if (res.ok || res.type === 'opaque') {
-            const copy = res.clone();
-            caches.open(CACHE).then(c => c.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || network;
-    })
-  );
 });

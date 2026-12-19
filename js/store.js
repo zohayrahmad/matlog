@@ -3,7 +3,7 @@
    ========================================================= */
 
 const STORAGE_KEY = 'matlog_v1';     // never change: existing installs load from here
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 /* ---------- dates (always local time, never UTC) ---------- */
 function toISODate(ms) {
@@ -58,7 +58,7 @@ function defaultState() {
     comps: [],
     drillLog: [],
     profile: { name: '', gym: '' },
-    goals: { perWeek: 2, rampTo: 3, rampDismissedAt: null },
+    goals: { perWeek: 0, rampTo: 3, rampDismissedAt: null },
     settings: { theme: 'auto' },
     seen: { newMovesV3: false },
     filter: 'all',
@@ -95,115 +95,237 @@ function inferLegacySession(s) {
   const problemText = `${s.stuck || ''} ${s.fix || ''}`;
   const tags = inferWorkTags(problemText);
   if (/cardio|fatigue|gassed|energy\/fatigue|passed out/i.test(`${problemText} ${s.notes || ''}`)) tags.push('cardio');
-  s.workOn = [...new Set(tags)];
-  s.workOnNote = [s.stuck, s.fix].filter(Boolean).join(' → ');
+  s.workOn ??= [...new Set(tags)];
+  s.workOnNote ??= [s.stuck, s.fix].filter(Boolean).join(' → ');
 
-  s.covered = [s.taught, s.drilled].filter(Boolean).join(' · ');
+  s.covered ??= [s.taught, s.drilled].filter(Boolean).join(' · ');
   const all = `${s.taught || ''} ${s.notes || ''}`;
-  s.type = /open mat/i.test(all) ? 'open' : 'class';
+  s.type ??= /open mat/i.test(all) ? 'open' : 'class';
   const injury = (s.notes || '').match(/(\w+)\s+injury/i);
-  s.injury = injury ? injury[1] : '';
+  s.injury ??= injury ? injury[1] : '';
 }
 
-// Bring any older save (or imported backup) up to the current shape.
-// Only adds or derives fields; never drops existing data.
-function migrate(d) {
+/* ---------- backup contract ---------- */
+class BackupError extends Error {}
+function check(ok, field) {
+  if (!ok) throw new BackupError('Invalid ' + field + '. Choose another Mat Log backup.');
+}
+const isRecord = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const validDate = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && toISODate(fromISODate(v)) === v;
+const validLevel = n => Number.isInteger(n) && n >= 0 && n <= 4;
+const validId = id => typeof id === 'string' && id.length > 0 && !(id in Object.prototype) && !/["'<>]/.test(id);
+
+function validateSessionDetails(s) {
+  for (const key of ['opponents', 'worked', 'liveMoves']) {
+    if (key in s) check(Array.isArray(s[key]) && s[key].every(v => typeof v === 'string'), key);
+  }
+  if (s.roundsPartial != null) check(typeof s.roundsPartial === 'boolean', 'round count');
+  if (s.tapCoverage != null) check(['none', 'partial', 'complete'].includes(s.tapCoverage), 'tap coverage');
+  if (s.rollFeel != null) check(['tough', 'mixed', 'strong'].includes(s.rollFeel), 'roll feel');
+  if (s.workedNote != null) check(typeof s.workedNote === 'string', 'reflection');
+}
+
+function validateBackup(d) {
+  check(isRecord(d), 'backup');
+  const version = d.schemaVersion === undefined ? 1 : d.schemaVersion;
+  if (version > SCHEMA_VERSION) throw new BackupError('This save needs a newer Mat Log. Update the app before trying again.');
+  check(Number.isInteger(version) && version >= 1, 'version');
+  check(isRecord(d.moves) && Array.isArray(d.sessions), 'backup');
+  for (const key of ['settings', 'profile', 'goals', 'gameplan', 'seen']) {
+    if (key in d) check(isRecord(d[key]), key);
+  }
+  if ('reviews' in d) check(isRecord(d.reviews) || Array.isArray(d.reviews), 'reviews');
+  if ('stripes' in d) check(validLevel(d.stripes), 'stripes');
+  if (d.goals?.perWeek != null) check(Number.isInteger(d.goals.perWeek) && d.goals.perWeek >= 0 && d.goals.perWeek <= 100, 'weekly goal');
+  for (const key of ['sessions', 'customMoves', 'taps', 'focus', 'focusArchive', 'promotions', 'comps', 'drillLog']) {
+    if (!(key in d)) continue;
+    check(Array.isArray(d[key]), key);
+    const ids = new Set(key === 'customMoves' ? CURRICULUM.map(m => m.id) : []);
+    for (const row of d[key]) {
+      check(isRecord(row), key);
+      if ('id' in row || ['sessions', 'customMoves', 'comps'].includes(key)) {
+        check(validId(row.id) && !ids.has(row.id), key + ' ID or duplicate');
+        ids.add(row.id);
+      }
+      if (['sessions', 'comps', 'promotions'].includes(key) || row.date != null) check(validDate(row.date), key + ' date');
+    }
+  }
+  for (const [id, m] of Object.entries(d.moves)) {
+    check(validId(id) && isRecord(m) && validLevel(m.state), 'move rating');
+    validateRatings(id, m);
+    validateCredit(m.credit);
+    for (const key of ['link', 'notes']) check(m[key] == null || typeof m[key] === 'string', 'move ' + key);
+  }
+  for (const m of d.customMoves || []) check(typeof m.name === 'string' && typeof m.cat === 'string', 'custom move');
+  for (const s of d.sessions) {
+    validateSessionDetails(s);
+    validateTiming(s);
+    for (const key of ['minutes', 'spars', 'sparMins', 'mood']) check(s[key] == null || (Number.isFinite(s[key]) && s[key] >= 0), key);
+    check(s.feel == null || validLevel(s.feel), 'roll assessment');
+    for (const key of ['workOn', 'moves', 'partners']) {
+      if (key in s) check(Array.isArray(s[key]) && s[key].every(x => typeof x === 'string'), key);
+    }
+    if ('positional' in s) check(Array.isArray(s.positional) && s.positional.every(isRecord), 'positional rounds');
+    if ('rolls' in s) check(isRecord(s.rolls) && Object.values(s.rolls).every(isRecord), 'rolls');
+    if ('focus' in s) check(isRecord(s.focus), 'focus');
+    for (const key of ['notes', 'covered', 'workOnNote', 'injury', 'type']) check(s[key] == null || typeof s[key] === 'string', key);
+  }
+  for (const p of Object.values(d.gameplan || {})) check(isRecord(p) && (p.moves === undefined || Array.isArray(p.moves)), 'game plan');
+  for (const c of d.comps || []) {
+    for (const k of ['weighIns', 'matches']) if (k in c) check(Array.isArray(c[k]) && c[k].every(isRecord), k);
+    if ('done' in c) check(isRecord(c.done), 'competition checklist');
+  }
+  for (const p of d.promotions || []) if (p.stripes != null) check(validLevel(p.stripes), 'promotion');
+  for (const row of d.drillLog || []) if ('moves' in row) check(Array.isArray(row.moves), 'drills');
+  for (const p of d.promotions || []) {
+    const a=p.blueAssessment;
+    if (a!=null) check(isRecord(a) && validDate(a.recorded) &&
+      [a.coverage,a.points,a.upper].every(n=>Number.isFinite(n) && n>=0 && n<=100.00001) &&
+      (a.index==null || (Number.isInteger(a.index) && a.index>=0 && a.index<=100)), 'archived assessment');
+  }
+  validateRoutes(d);
+  return version;
+}
+
+// Historical fields stay intact even when no longer collected. Never infer
+// discipline from attendance, version, or words in a training note.
+function disciplineOf(s) {
+  const value = s.discipline ?? s.gi;
+  if (value === 'gi' || value === true) return 'gi';
+  if (['nogi', 'no-gi', 'no_gi', false].includes(value)) return 'nogi';
+  return 'unknown';
+}
+
+function migrate(input) {
+  const version = validateBackup(input);
+  const original = JSON.parse(JSON.stringify(input));
   const base = defaultState();
-  if (!d.moves) d.moves = {};
-  CURRICULUM.forEach(m => {
-    if (!d.moves[m.id]) d.moves[m.id] = { state: 0, notes: '' };
-  });
-  ['sessions', 'taps', 'focus', 'focusArchive', 'customMoves', 'promotions', 'comps', 'drillLog'].forEach(k => {
-    if (!Array.isArray(d[k])) d[k] = [];
-  });
-  if (Array.isArray(d.reviews) || !d.reviews) d.reviews = {};
-  if (!d.gameplan || typeof d.gameplan !== 'object') d.gameplan = {};
-  d.goals = Object.assign({}, base.goals, d.goals || {});
-  d.profile = Object.assign({}, base.profile, d.profile || {});
-  d.customMoves.forEach(m => { if (CATEGORY_RENAMES[m.cat]) m.cat = CATEGORY_RENAMES[m.cat]; });
-  if (CATEGORY_RENAMES[d.filter]) d.filter = CATEGORY_RENAMES[d.filter];
-  d.settings = Object.assign({}, base.settings, d.settings || {});
-  d.seen = Object.assign({}, base.seen, d.seen || {});
-  if (!d.startedAt) d.startedAt = base.startedAt;
-  if (!d.beltStartedAt) d.beltStartedAt = d.startedAt;
-  if (!d.belt) d.belt = 'white';
-  if (typeof d.stripes !== 'number') d.stripes = 0;
-  if (!d.filter) d.filter = 'all';
-  if (d.lastBackupAt === undefined) d.lastBackupAt = null;
-
-  const before = d.schemaVersion || 1;
-  d.sessions.forEach(s => {
-    if (before < 3) inferLegacySession(s);
-    if (!Array.isArray(s.workOn)) s.workOn = [];
-    if (!Array.isArray(s.moves)) s.moves = [];
-    if (!s.focus || typeof s.focus !== 'object') s.focus = {};
-    if (!s.type) s.type = 'class';
-    delete s.gi;   // no-gi only
-    if (!s.rolls || typeof s.rolls !== 'object') s.rolls = {};
-    if (!Array.isArray(s.partners)) s.partners = [];
-    if (!Array.isArray(s.positional)) s.positional = [];
-    if (s.covered === undefined) s.covered = s.taught || '';
-    if (s.workOnNote === undefined) s.workOnNote = '';
-    if (!s.feel) s.feel = 0;
-    if (!s.mood) s.mood = 0;
-    if (!s.spars) s.spars = 0;
-    if (!s.sparMins) s.sparMins = 0;
-    if (s.injury === undefined) s.injury = '';
-  });
-  // legacy taps: give each a date so they can be placed in a week
-  d.taps.forEach(t => {
-    if (!t.date) t.date = toISODate(t.ts || Date.now());
-  });
-  d.focus.forEach(f => {
-    if (typeof f.attempts !== 'number') f.attempts = 0;
-    if (!f.createdAt) f.createdAt = Date.now();
-  });
-  if (before < 3) d.seen.newMovesV3 = false;
-  d.comps.forEach(c => {
-    if (!Array.isArray(c.matches)) c.matches = [];
-    if (!Array.isArray(c.weighIns)) c.weighIns = [];
-    if (!c.done || typeof c.done !== 'object') c.done = {};
-  });
-
+  if (version < 5) base.goals.perWeek = 2; // historic default
+  const d = { ...base, ...original, beltStartedAt: original.beltStartedAt ?? original.startedAt ?? base.beltStartedAt };
+  for (const k of ['settings', 'goals', 'profile', 'seen']) d[k] = { ...base[k], ...original[k] };
+  // Old review arrays can contain retired records. Keep them by index
+  // alongside the date-keyed notes so future exports retain both.
+  if (Array.isArray(d.reviews)) d.reviews = { ...d.reviews };
+  for (const m of [...CURRICULUM, ...d.customMoves]) {
+    d.moves[m.id] ??= { state: 0, notes: '' };
+    if (Object.hasOwn(CATEGORY_RENAMES, m.cat)) m.cat = CATEGORY_RENAMES[m.cat];
+  }
+  if (Object.hasOwn(CATEGORY_RENAMES, d.filter)) d.filter = CATEGORY_RENAMES[d.filter];
+  for (const s of d.sessions) {
+    if (version < 3) inferLegacySession(s);
+    s.discipline ??= disciplineOf(s);
+    for (const k of ['workOn', 'moves', 'partners', 'positional']) s[k] ??= [];
+    s.focus ??= {};
+    s.rolls ??= {};
+    s.type ??= 'class';
+    s.covered ??= s.taught || '';
+    s.workOnNote ??= '';
+    s.injury ??= '';
+    for (const k of ['feel', 'mood', 'spars', 'sparMins', 'minutes']) s[k] ??= null;
+  }
+  const dates = new Map(d.sessions.map(s => [s.id, s.date]));
+  for (const t of d.taps) {
+    if (t.date == null) t.date = dates.get(t.sessionId) ?? (Number.isFinite(t.ts) ? toISODate(t.ts) : null);
+  }
+  for (const c of d.comps) {
+    c.matches ??= [];
+    c.weighIns ??= [];
+    c.done ??= {};
+  }
   d.schemaVersion = SCHEMA_VERSION;
   sortSessions(d);
+  validateBackup(d);
   return d;
 }
 
 function sortSessions(d) {
-  d.sessions.sort((x, y) => (y.date || '').localeCompare(x.date || '') || String(y.id).localeCompare(String(x.id)));
+  d.sessions.sort((x, y) => y.date.localeCompare(x.date) || y.id.localeCompare(x.id));
+}
+
+function prepareBackup(raw) {
+  let parsed;
+  try { parsed = JSON.parse(raw); }
+  catch { throw new BackupError('Unreadable JSON. Try the original exported file.'); }
+  return { version: parsed?.schemaVersion ?? 1, data: migrate(parsed) };
+}
+
+/* ---------- durable writes ---------- */
+const UPGRADE_COPY = STORAGE_KEY + '_pre_v' + SCHEMA_VERSION;
+const RESTORE_COPY = STORAGE_KEY + '_before_restore';
+const STORAGE_HELP = 'Storage is full or blocked. Free space or enable site storage, then retry. Keep Mat Log site data.';
+let storedRaw = null;
+let startupError = null;
+
+// Never recycle an earlier recovery point, including one from a previous app.
+function preserveRaw(key, raw) {
+  for (let n = 0; ; n++) {
+    const slot = n ? key + '_' + n : key;
+    const previous = localStorage.getItem(slot);
+    if (previous === raw) return;
+    if (previous !== null) continue;
+    localStorage.setItem(slot, raw);
+    if (localStorage.getItem(slot) !== raw) throw new BackupError(STORAGE_HELP);
+    return;
+  }
+}
+
+function writeState(next, snapshotKey) {
+  if (startupError) throw new BackupError(startupError);
+  const raw = JSON.stringify(next);
+  validateBackup(JSON.parse(raw));
+  if (localStorage.getItem(STORAGE_KEY) !== storedRaw) {
+    throw new BackupError('Another window changed your log. Reload before saving.');
+  }
+  if (raw === storedRaw) return;
+  // Phase 2 extends schema 5 without writing anything on a v5 read.
+  // Retain the exact pre-catalogue copy on its first normal update.
+  if (!snapshotKey && storedRaw && !JSON.parse(storedRaw).moves?.w01) snapshotKey = STORAGE_KEY + '_pre_phase2';
+  if (snapshotKey && storedRaw !== null) preserveRaw(snapshotKey, storedRaw);
+  // Web Storage setItem is atomic on failure. Never remove the old key first.
+  localStorage.setItem(STORAGE_KEY, raw);
+  storedRaw = raw;
 }
 
 function loadState() {
-  let raw = null;
   try {
-    raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return defaultState();
-    const parsed = JSON.parse(raw);
-    const wasVersion = parsed.schemaVersion || 1;
-    // one-time safety copy before upgrading the data format
-    if (wasVersion < SCHEMA_VERSION) {
-      try { localStorage.setItem(`${STORAGE_KEY}_pre_v${SCHEMA_VERSION}`, raw); } catch (_) {}
-    }
-    return migrate(parsed);
+    storedRaw = localStorage.getItem(STORAGE_KEY);
+    if (storedRaw === null) return defaultState();
+    const { version, data } = prepareBackup(storedRaw);
+    if (version < SCHEMA_VERSION) writeState(data, UPGRADE_COPY);
+    return data;
   } catch (e) {
-    // Never silently throw away unreadable data; park it so it can be recovered.
-    try { if (raw) localStorage.setItem(STORAGE_KEY + '_unreadable_' + Date.now(), raw); } catch (_) {}
+    startupError = e instanceof BackupError ? e.message : STORAGE_HELP;
+    if (storedRaw !== null && e instanceof BackupError && e.message.startsWith('Unreadable')) {
+      try { preserveRaw(STORAGE_KEY + '_unreadable', storedRaw); } catch { /* original is still in place */ }
+    }
     return defaultState();
   }
 }
 
 let state = loadState();
 
-
 function saveState() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    writeState(state);
     return true;
   } catch (e) {
-    if (typeof toast === 'function') toast('Could not save: storage full or blocked');
+    if (!startupError) state = storedRaw === null ? defaultState() : prepareBackup(storedRaw).data;
+    if (typeof alert === 'function') alert('Changes could not be saved. ' + (e instanceof BackupError ? e.message : STORAGE_HELP));
     return false;
   }
+}
+
+function restoreBackup(data) {
+  const next = migrate(data);
+  writeState(next, RESTORE_COPY);
+  state = next;
+}
+
+function confirmUnknownSessions() {
+  const next = { ...state, sessions: state.sessions.map(s => disciplineOf(s) === 'unknown'
+    ? { ...s, ...(s.discipline !== 'unknown' ? { originalDiscipline: s.discipline } : {}), discipline: 'nogi' } : s) };
+  writeState(next, RESTORE_COPY);
+  state = next;
 }
 
 /* ---------- small lookups ---------- */
@@ -212,3 +334,66 @@ function moveById(id) { return getAllMoves().find(m => m.id === id); }
 function moveState(id) { return state.moves[id]?.state ?? 0; }
 function beltInfo(id = state.belt) { return BELTS.find(b => b.id === id) || BELTS[0]; }
 function nextBelt() { return BELTS[BELTS.findIndex(b => b.id === state.belt) + 1] || null; }
+
+/* Manual assessments. The current value stays in moves[id].state. An absent
+   history means an undated baseline, never a fabricated event at import. */
+function ratingKind(from, to, correction) {
+  if (correction) return 'correction';
+  if (!to) return 'reset';
+  if (!from) return 'assessment';
+  return to > from ? 'progress' : 'reassessment';
+}
+
+function validateRatings(id, move) {
+  if (!('ratingHistory' in move)) return;
+  check(Array.isArray(move.ratingHistory), 'rating history');
+  let previous;
+  for (const change of move.ratingHistory) {
+    check(isRecord(change) && change.moveId === id && validDate(change.date)
+      && validLevel(change.from) && validLevel(change.to) && change.from !== change.to
+      && (previous === undefined || previous === change.from)
+      && change.kind === ratingKind(change.from, change.to, change.kind === 'correction')
+      && ['manual', 'session'].includes(change.source)
+      && (change.sessionId == null || validId(change.sessionId)), 'rating change');
+    previous = change.to;
+  }
+  check(previous === undefined || previous === move.state, 'current rating');
+}
+
+// Pure so a future session save can commit its explicit ratings in the same write.
+function withRating(data, id, to, { correction = false, sessionId = null, date = todayISO() } = {}) {
+  check(Object.hasOwn(data.moves, id) && validLevel(to) && validDate(date), 'rating');
+  const move = data.moves[id];
+  const from = move.state;
+  if (from === to) return data;
+  const change = {
+    moveId: id, from, to, date, kind: ratingKind(from, to, correction),
+    source: sessionId == null ? 'manual' : 'session',
+    ...(sessionId == null ? {} : { sessionId }),
+  };
+  const updated = { ...move, state: to, ratingHistory: [...(move.ratingHistory || []), change] };
+  return { ...data, moves: { ...data.moves, [id]: updated } };
+}
+
+function ratingHistory(id) { return state.moves[id]?.ratingHistory || []; }
+
+function commitAssessment(next) {
+  if (next === state) return;
+  writeState(next);
+  state = next;
+}
+
+// Undo retracts the last entry instead of recording an opposite achievement.
+// A stale toast must never undo a newer assessment or a restored record.
+function undoRating(change) {
+  if (!change || ratingHistory(change.moveId).at(-1) !== change) return false;
+  const id = change.moveId;
+  const move = { ...state.moves[id], state: change.from, ratingHistory: ratingHistory(id).slice(0, -1) };
+  commitAssessment({ ...state, moves: { ...state.moves, [id]: move } });
+  return true;
+}
+
+function saveMoveDetails(id, notes, link) {
+  const move = { ...state.moves[id], notes, link };
+  commitAssessment({ ...state, moves: { ...state.moves, [id]: move } });
+}
