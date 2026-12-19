@@ -8,7 +8,7 @@
 const $ = (sel, root = document) => root.querySelector(sel);
 const ui = {
   screen: 'home',
-  skillsTab: 'library',
+  skillsTab: 'map', scope:'core', libPos:'all',
   libStage: 'all',
   libraryScroll: 0,
   scroll: {},
@@ -66,10 +66,10 @@ function show(screen, fromBack = false) {
   ui.scroll[ui.screen] = window.scrollY;
   if (ui.screen === 'skills' && $('#screen-skills.active #libList')) ui.libraryScroll = window.scrollY;
   const plan = ui.skillsTab === 'plan';
-  const route = { screen, plan, backTo:ui.screen };
+  const route = { screen, plan, tab:ui.skillsTab, backTo:ui.screen };
   if (!fromBack && !closingSheet) {
     if (!history.state?.screen) history.replaceState(route, '');
-    else if (history.state.screen !== screen || history.state.plan !== plan) history.pushState(route, '');
+    else if (history.state.screen !== screen || (screen==='skills' && history.state.tab !== ui.skillsTab)) history.pushState(route, '');
   }
   ui.screen = screen;
   document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === 'screen-' + screen));
@@ -80,7 +80,7 @@ function show(screen, fromBack = false) {
     else b.removeAttribute('aria-current');
   });
   renderScreen(screen);
-  window.scrollTo(0, screen === 'skills' && !plan ? ui.libraryScroll : (screen === 'skills' ? 0 : ui.scroll[screen] || 0));
+  window.scrollTo(0, screen === 'skills' && ui.skillsTab==='library' ? ui.libraryScroll : (screen === 'skills' ? 0 : ui.scroll[screen] || 0));
 }
 
 let closingSheet = false;
@@ -89,7 +89,7 @@ window.addEventListener('popstate', e => {
   if (startupError) return;
   if (closingSheet) {
     closingSheet = false;
-    if (ui.screen !== e.state?.screen) history.pushState({ screen: ui.screen, plan: ui.skillsTab === 'plan', backTo:e.state?.screen }, '');
+    if (ui.screen !== e.state?.screen) history.pushState({ screen: ui.screen, plan: ui.skillsTab === 'plan', tab:ui.skillsTab, backTo:e.state?.screen }, '');
     return;
   }
   if ($('#sheetBg').classList.contains('open')) {
@@ -98,7 +98,7 @@ window.addEventListener('popstate', e => {
     return;
   }
   const route = e.state || {};
-  ui.skillsTab = route.plan ? 'plan' : 'library';
+  ui.skillsTab = route.tab || 'map';
   show(route.screen || 'home', true);
 });
 

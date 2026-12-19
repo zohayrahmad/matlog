@@ -712,3 +712,42 @@ test('old grid stays intact with unknown fields during separate note edits',()=>
   assert.deepEqual(run("buildSessionUpdate(newSessionDraft('a')).sessions[0].rolls"),run("state.sessions[0].rolls"));
   assert.equal(run("recorded(state.sessions[0].rolls)"),1);
 });
+
+test('catalogue identities, aliases and directed connections cover every position and Core option',()=>{
+  const {run}=coachingApp(0);
+  assert.equal(run('new Set(CURRICULUM.map(m=>m.id)).size'),run('CURRICULUM.length'));
+  assert.equal(run('TECH.size'),179);
+  assert.equal(run('Array.from(TECH.values()).filter(m=>m.core).length'),69);
+  assert.deepEqual(run('Object.keys(POSITIONS).sort()'),run('Object.values(GROUPS).flat().sort()'));
+  assert.deepEqual(run('Object.keys(POSITIONS).filter(p=>!edgesFrom(p).length)'),['finish']);
+  assert.equal(run('const opts=Object.keys(POSITIONS).flatMap(edgesFrom);opts.every(e=>compatibleEdge(e))'),true);
+  assert.equal(run('new Set(opts.map(e=>e.id)).size'),179);
+  assert.equal(run('const names=[...TECH.values()].flatMap(m=>[m.name,...m.aliases].map(n=>n.trim().toLowerCase()));new Set(names).size'),run('names.length'));
+  assert.equal(run('STARTERS.every(e=>compatibleEdge(e))'),true);
+  assert.equal(run("['standing','butterfly','mount-bottom'].every(p=>reachable(p,STARTERS).has('finish'))"),true);
+  assert.equal(run("edgesFrom('back-bottom').some(e=>e.to==='finish')"),false);
+  assert.equal(run("edgesFrom('back-top').some(e=>e.to==='finish')"),true);
+});
+
+test('saved paths handle loops, gaps, edits and custom moves independently of proficiency',()=>{
+  const {run}=coachingApp(0);
+  run("state.gameplan.standing={moves:['st7']};state.moves.st5.state=4");
+  assert.equal(run("edgesFrom('standing')[0].id"),'st7');
+  assert.equal(run('routeBook().edges.length'),0);
+  assert.equal(run("routeGap('mount-bottom').goal"),'defensive recovery');
+  assert.equal(run("routeGap('butterfly').goal"),'route to top');
+  assert.equal(run("routeGap('standing').repair.id"),'st5');
+  assert.equal(run("routeGap('mount-top').goal"),'stabilisation');
+  assert.equal(run("routeGap('mount-top',[STARTERS.at(-1)]).goal"),'finish path');
+  assert.equal(run("routeGap('mount-top',STARTERS)"),null);
+  run("const orig=editedRoutes(routeBook(),STARTERS[0]); const changed=editedRoutes(orig,STARTERS[13],0)");
+  assert.equal(run('editedRoutes(changed,null,0,true).edges.length'),0);
+  assert.equal(run("orig.edges[0].id"),'st5');
+  assert.equal(run("moveState('st5')"),4);
+  assert.throws(()=>run("editedRoutes(orig,STARTERS[0])"));
+  assert.throws(()=>run("editedRoutes(orig,{...STARTERS[0],to:'finish'})"));
+  run("state.customMoves.push({id:'cm_a',name:'Sweep',cat:'Open guard',placement:{from:'seated',to:'passing'}});state.routeBook={edges:[{id:'cm_a',from:'seated',to:'passing'}]};validateBackup(state)");
+  assert.throws(()=>run("validateBackup({...state,customMoves:[]})"));
+  assert.throws(()=>run("validateBackup({...state,routeBook:{edges:[...STARTERS,...STARTERS]}})"));
+});
+

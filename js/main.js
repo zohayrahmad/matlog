@@ -13,10 +13,11 @@ function rerenderSheet() {
 
 const ACTIONS = {
   ...JOURNEY_ACTIONS,
+  ...routeActions(),
   ...HOME_ACTIONS,
   /* navigation */
   tab: el => {
-    if (el.dataset.tab === 'skills') ui.skillsTab = 'library';
+    if (el.dataset.tab === 'skills') ui.skillsTab = 'map';
     show(el.dataset.tab);
   },
   go: el => show(el.dataset.to),
@@ -60,7 +61,8 @@ const ACTIONS = {
     show('skills');
   },
   'lib-reset': () => {
-    ui.libFilter = ui.libStage = 'all';
+    ui.libPos = ui.libFilter = ui.libStage = 'all';
+    ui.scope='all';
     ui.libSearch = '';
     renderScreen();
     window.scrollTo(0, 0);
@@ -68,7 +70,7 @@ const ACTIONS = {
   'update-moves': () => { ui.skillsTab = 'library'; show('skills'); },
   'unrated-moves': () => {
     ui.skillsTab = 'library';
-    ui.libStage = '0'; ui.libFilter = 'all'; ui.libSearch = ''; ui.libraryScroll = 0;
+    ui.scope='all'; ui.libPos='all'; ui.libStage = '0'; ui.libFilter = 'all'; ui.libSearch = ''; ui.libraryScroll = 0;
     show('skills');
   },
   'move-open': el => openMove(el.dataset.id),
@@ -114,6 +116,8 @@ const ACTIONS = {
     const id = draft.id;
     state.customMoves = state.customMoves.filter(m => m.id !== id);
     delete state.moves[id];
+    if (state.routeBook) state.routeBook.edges=state.routeBook.edges.filter(e=>e.id!==id);
+    ui.mapUndo=null;
     Object.values(state.gameplan).forEach(p => { p.moves = (p.moves || []).filter(x => x !== id); });
     if (!save()) return;
     closeSheet(true); renderScreen(); toast('Deleted');
@@ -127,6 +131,7 @@ const ACTIONS = {
     const name = draft.name.trim();
     if (!name) { toast('Name required'); return; }
     const id = 'cm_' + Date.now();
+    ui.scope='all';
     state.customMoves.push({ id, cat: draft.cat, name });
     state.moves[id] = { state: 0, notes: '' };
     if (!save()) return;
@@ -377,7 +382,7 @@ function scrollToLibrary() {
 
 document.addEventListener('change', e => {
   const key = e.target.dataset.filter;
-  if (key !== 'libFilter' && key !== 'libStage') return;
+  if (!['libFilter','libStage','libPos'].includes(key)) return;
   ui[key] = e.target.value;
   const top = window.scrollY;
   renderScreen();
@@ -468,7 +473,7 @@ function finishRestore() {
   reviewSaveTimer = null;
   closeSheet();
   applyTheme();
-  ui.libFilter = ui.libStage = 'all';
+  ui.mapPath=ui.mapUndo=null;ui.scope='core';ui.libPos=ui.libFilter = ui.libStage = 'all';
   ui.libSearch = '';
   ui.libraryScroll = 0;
   ui.scroll = {};
@@ -481,7 +486,7 @@ function finishRestore() {
 function recoveryOptions() {
   const unknown = state.sessions.filter(s => disciplineOf(s) === 'unknown').length;
   let options = '';
-  for (const [key, label] of [[UPGRADE_COPY, 'Before upgrade'], [RESTORE_COPY, 'Before replacement']]) {
+  for (const [key, label] of [[STORAGE_KEY + '_pre_phase2', 'Before Phase 2'], [UPGRADE_COPY, 'Before upgrade'], [RESTORE_COPY, 'Before replacement']]) {
     for (let n = 0; ; n++) {
       const slot = n ? key + '_' + n : key;
       if (localStorage.getItem(slot) === null) break;

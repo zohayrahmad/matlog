@@ -322,7 +322,7 @@ function logInput(el) {
       changeRoundCount(value);
       if (d.spars !== value) { el.value = old ?? ''; return; }
       $('#partialRounds').innerHTML = partialRoundsOption();
-      if (old === 0 || value === 0) {
+      if (old === 0 || value === 0 || recorded(d.rolls)) {
         $('#rolling').innerHTML = rollingHTML();
         if (d.panels.techniques) $('[data-panel="techniques"]').nextElementSibling.innerHTML = techniquesPanel();
       }

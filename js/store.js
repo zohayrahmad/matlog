@@ -175,6 +175,7 @@ function validateBackup(d) {
   }
   for (const p of d.promotions || []) if (p.stripes != null) check(validLevel(p.stripes), 'promotion');
   for (const row of d.drillLog || []) if ('moves' in row) check(Array.isArray(row.moves), 'drills');
+  validateRoutes(d);
   return version;
 }
 
@@ -268,6 +269,9 @@ function writeState(next, snapshotKey) {
     throw new BackupError('Another window changed your log. Reload before saving.');
   }
   if (raw === storedRaw) return;
+  // Phase 2 extends schema 5 without writing anything on a v5 read.
+  // Retain the exact pre-catalogue copy on its first normal update.
+  if (!snapshotKey && storedRaw && !JSON.parse(storedRaw).moves?.w01) snapshotKey = STORAGE_KEY + '_pre_phase2';
   if (snapshotKey && storedRaw !== null) preserveRaw(snapshotKey, storedRaw);
   // Web Storage setItem is atomic on failure. Never remove the old key first.
   localStorage.setItem(STORAGE_KEY, raw);

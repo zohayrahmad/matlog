@@ -55,15 +55,12 @@ function sessionEvidenceLine(s) {
    SKILLS: game plan + library
    ========================================================= */
 function renderSkills() {
-  const plan = ui.skillsTab === 'plan';
-  return `
-    <div class="game-heading">
-      <h1 class="screen-title">${plan ? 'Game plan' : 'Game'}</h1>
-      <button class="text-action" data-act="skills-tab" data-v="${plan ? 'library' : 'plan'}">
-        ${plan ? 'Move library' : 'Game plan'} ${ICON.chev}
-      </button>
+  const tab=ui.skillsTab;
+  return `<div class="game-heading">
+    <h1 class="screen-title">${tab==='map'?'Game map':tab==='plan'?'My plans':'Library'}</h1>
+    <div class="switcher">${['map','library'].map(v=>`<button data-act="skills-tab" data-v="${v}" aria-pressed="${v===tab}">${capitalize(v)}</button>`).join('')}</div>
     </div>
-    ${plan ? gameplanHTML() : libraryHTML()}`;
+    ${tab==='map' ? routeMapHTML() : tab==='plan'?gameplanHTML(): libraryHTML()}`;
 }
 
 function libraryOverviewHTML() {
@@ -89,8 +86,11 @@ function levelMark(level) {
 function libListHTML() {
   const words = ui.libSearch.toLowerCase().trim().split(/[\s/-]+/);
   const all = getAllMoves().filter(m => {
+    if (ui.scope==='core' && !m.core || ui.scope==='wish' && !state.moves[m.id]?.wish) return false;
+    const positions=TECH.has(m.id)?[...m.from,...m.to]:m.placement?[m.placement.from,m.placement.to]:[];
+    if (ui.libPos!=='all' && !positions.includes(ui.libPos)) return false;
     if (ui.libStage !== 'all' && moveState(m.id) !== Number(ui.libStage)) return false;
-    const text = [m.name, m.cat, ...(Array.isArray(m.aliases) ? m.aliases : [])].join(' ').toLowerCase();
+    const text = [m.name, m.cat, ...positions.map(p=>POSITIONS[p]), ...(Array.isArray(m.aliases) ? m.aliases : [])].join(' ').toLowerCase();
     return words.every(word => text.includes(word));
   });
   const cats = ui.libFilter === 'all' ? libraryCategories() : [ui.libFilter];
@@ -102,10 +102,10 @@ function libListHTML() {
       ${moves.map(m => {
         const level = moveState(m.id);
         const details = state.moves[m.id];
-        return `<button class="move-row" data-act="move-open" data-id="${escapeHtml(m.id)}">
+        return `<div class="library-line"><button class="move-row" data-act="move-open" data-id="${escapeHtml(m.id)}">
           <span class="move-name">${escapeHtml(m.name)}${details.notes || details.link ? ICON.doc : ''}</span>
           <span class="move-level level-${level}">${STATE_LABELS[level]} ${levelMark(level)}</span>
-        </button>`;
+        </button><button class="wish" data-act="wish" data-id="${escapeHtml(m.id)}" aria-pressed="${!!details.wish}" aria-label="Wishlist ${escapeHtml(m.name)}">${details.wish?'♥':'♡'}</button></div>`;
       }).join('')}</section>`;
   }).join('');
   return html || `<div class="empty-state"><b>No matching moves</b>
@@ -125,11 +125,13 @@ function filterMenu(key, title, options) {
 function libraryHTML() {
   return `<div id="libraryOverview">${libraryOverviewHTML()}</div>
     <div class="library-tools">
+      <div class="scope">${[['core','Blue Belt Core'],['all','All techniques'],['wish','Wishlist']].map(([v,label])=>`<button data-act="library-scope" data-v="${v}" aria-pressed="${ui.scope===v}">${label}</button>`).join('')}</div>
       <label class="library-search">
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg>
         <input type="search" data-input="lib-search" value="${escapeHtml(ui.libSearch)}" placeholder="Search techniques" aria-label="Search techniques">
       </label>
       <div class="library-filters">
+        ${filterMenu('libPos','Position',[['all','Position'],...Object.entries(POSITIONS)])}
         ${filterMenu('libFilter', 'All areas', [['all', 'All areas'], ...libraryCategories().map(c => [c, CATEGORY_SHORT[c] || c])])}
         ${filterMenu('libStage', 'All stages', [['all', 'All stages'], ...STATE_LABELS.map((s,i) => [String(i),s])])}
         <button class="text-action" data-act="custom-new">${ICON.plus} Add move</button>
@@ -200,6 +202,7 @@ function moveSheetHTML() {
       `<button class="${pane === key ? 'on' : ''}" aria-pressed="${pane === key}" data-act="move-pane" data-v="${key}">${label}</button>`
     ).join('')}</div>
     ${pane === 'history' ? moveHistoryHTML(id) : pane === 'notes' ? moveNotesHTML(m) : `
+    <div class="profile-path">${movePathHTML(m)}</div>
     <div class="picker-heading">Tap a stage to save</div>
     <div class="stage-picker">
       ${STATE_LABELS.map((name, i) => `<button class="level-${i}" data-act="m-state" data-v="${i}" aria-pressed="${i === level}">
@@ -208,7 +211,11 @@ function moveSheetHTML() {
       </button>`).join('')}
     </div>
     ${level || last ? `<label class="correction"><input type="checkbox" data-input="correction">Correct a previous rating</label>` : ''}
-    <div class="rating-stamp">${last ? `${ratingKinds[last.kind]} · ${ratingDate(last.date)}` : level ? 'Self-rated baseline · Date unknown' : 'No previous rating'}</div>`}
+    <div class="rating-stamp">${last ? `${ratingKinds[last.kind]} · ${ratingDate(last.date)}` : level ? 'Self-rated baseline · Date unknown' : 'No previous rating'}</div>
+    <div class="profile-actions">
+      <button class="text-action" data-act="wish" data-id="${id}">${state.moves[id].wish?'♥ Saved':'♡ Wishlist'}</button>
+      <button class="text-action" data-act="uneven" data-id="${id}">${state.moves[id].inconsistent?'✓ Inconsistent':'Mark inconsistent'}</button>
+    </div>${m.cue?`<p class="caption">${escapeHtml(m.cue)}</p>`:''}`}
   </div>`;
 }
 
