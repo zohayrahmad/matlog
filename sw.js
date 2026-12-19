@@ -2,11 +2,11 @@
    App files are network-first: online you always get the latest version,
    offline you get the last cached copy.
    Your training data lives in localStorage and is never touched here. */
-const CACHE = 'matlog-v7';
+const CACHE = 'matlog-v8';
 const CORE = [
-  './', './index.html', './manifest.webmanifest', './css/app.css?v=7',
-  './js/data.js?v=7', './js/store.js?v=7', './js/analytics.js?v=7', './js/charts.js?v=7',
-  './js/ui.js?v=7', './js/screens.js?v=7', './js/tools.js?v=7', './js/sessions.js?v=7', './js/logger.js?v=7', './js/main.js?v=7',
+  './', './index.html', './manifest.webmanifest', './css/app.css?v=8',
+  './js/data.js?v=8', './js/store.js?v=8', './js/analytics.js?v=8', './js/charts.js?v=8',
+  './js/ui.js?v=8', './js/screens.js?v=8', './js/tools.js?v=8', './js/sessions.js?v=8', './js/logger.js?v=8', './js/journey.js?v=8', './js/main.js?v=8',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png', './icons/icon.svg',
 ];
 

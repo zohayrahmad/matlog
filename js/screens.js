@@ -51,50 +51,6 @@ function sessionEvidenceLine(s) {
   return parts.length ? `<div class="note">${parts.join(' · ')}</div>` : '';
 }
 
-function logListHTML() {
-  const q = ui.logSearch.trim().toLowerCase();
-  const list = q
-    ? state.sessions.filter(s => [s.date, sessionTypeLabel(s.type), s.covered, s.notes, s.workOnNote, s.injury, s.workedNote, s.rollFeel, ...(s.worked || []).map(tagLabel), ...(s.workOn || []).map(tagLabel), ...(s.moves || []).map(id => moveById(id)?.name)]
-        .filter(Boolean).join(' ').toLowerCase().includes(q))
-    : state.sessions;
-  if (!list.length) {
-    return q ? `<div class="empty-state">No sessions match "${escapeHtml(q)}".</div>`
-             : `<div class="empty-state"><div class="big">No sessions yet</div>Tap + Log after training. Add only what you remember.</div>`;
-  }
-  let out = '', month = '';
-  list.forEach(s => {
-    const m = s.date.slice(0, 7);
-    if (m !== month) {
-      month = m;
-      const t = totals(list.filter(x => x.date.startsWith(m)));
-      out += `<div class="month-head">${formatMonthYear(s.date)}<span>${t.count} ${t.count === 1 ? 'session' : 'sessions'}${t.timed ? ' · ' + t.hours.toFixed(1) + 'h' : ''}</span></div>`;
-    }
-    out += sessionCardHTML(s);
-  });
-  return out;
-}
-
-function renderLog() {
-  const all = totals(state.sessions);
-  const m = monthStart(todayISO());
-  const month = totals(sessionsBetween(m, addMonths(m, 1)));
-  return `
-    <h1 class="screen-title">Journey</h1>
-    <p class="screen-sub">${trainingSummary(all)}</p>
-    <div class="grid-3" style="margin-bottom:12px">
-      <div class="stat"><div class="v">${month.count}</div><div class="l">This month</div></div>
-      <div class="stat"><div class="v">${month.timed ? month.hours.toFixed(1) + '<span class="u">h</span>' : '–'}</div><div class="l">Mat time</div></div>
-      <div class="stat"><div class="v">${weekStreak()}</div><div class="l">Week streak</div></div>
-    </div>
-    <div class="card">
-      <div class="card-title">Last 18 weeks</div>
-      ${heatmapHTML(18)}
-    </div>
-    <input type="search" data-input="log-search" value="${escapeHtml(ui.logSearch)}" placeholder="Search sessions, moves, notes…" style="margin:6px 0 4px">
-    <div id="logList">${logListHTML()}</div>
-  `;
-}
-
 /* =========================================================
    SKILLS: game plan + library
    ========================================================= */
@@ -186,9 +142,7 @@ const ratingKinds = {
   assessment: 'Assessment', correction: 'Correction', reset: 'Cleared',
   progress: 'Progress', reassessment: 'Reassessment',
 };
-function ratingDate(date) {
-  return formatDate(date, { day: 'numeric', month: 'short', year: 'numeric' });
-}
+
 
 function moveHistoryHTML(id) {
   const history = ratingHistory(id);

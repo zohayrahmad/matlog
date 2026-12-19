@@ -480,6 +480,9 @@ function formatDate(d, opts) {
   const dt = /^\d{4}-\d{2}-\d{2}$/.test(d) ? new Date(fromISODate(d)) : new Date(d);
   return dt.toLocaleDateString('en-GB', opts || { weekday: 'short', day: 'numeric', month: 'short' });
 }
+function ratingDate(date) {
+  return formatDate(date, { day: 'numeric', month: 'short', year: 'numeric' });
+}
 function formatShort(d) { return formatDate(d, { day: 'numeric', month: 'short' }); }
 function formatMonthYear(d) { return formatDate(d, { month: 'long', year: 'numeric' }); }
 

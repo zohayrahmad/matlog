@@ -1,5 +1,5 @@
 /* One sheet, with optional sections. Draft changes never update analytics. */
-function openSession(id = null) {
+function openSession(id = null, date = null) {
   let recovered;
   try { recovered = recoveredDraft(id); }
   catch (err) {
@@ -7,9 +7,12 @@ function openSession(id = null) {
     return;
   }
   draft = recovered || newSessionDraft(id);
+  if (date && !recovered) draft.date = date;
+  if (date && recovered && recovered.date !== date) toast('Resuming your existing draft');
   draft.recovered = !!recovered;
   openSheet(sessionSheetHTML());
   fitLogger();
+  if (date && !recovered) rememberLog();
 }
 
 function rememberLog() {

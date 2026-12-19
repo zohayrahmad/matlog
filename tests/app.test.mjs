@@ -510,3 +510,26 @@ test('a stale draft cannot overwrite another window’s edit', () => {
   assert.equal(app.run("recoveredDraft().notes"),'Second window');
   assert.equal(app.run('state.sessions.length'),0);
 });
+
+test('calendar uses Monday offsets and includes unmeasured and multiple same-day sessions', () => {
+  const sessions = [
+    { id: 'one', date: '2024-02-29', minutes: 45 }, { id: 'two', date: '2024-02-29', minutes: 60 },
+    { id: 'three', date: '2024-02-01' }, { id: 'other', date: '2024-03-01' },
+  ];
+  const app = boot({ ...v4, sessions });
+  const month = app.run("monthDays('2024-02-13')");
+  assert.equal(month.offset, 3);
+  assert.equal(month.dates.length, 29);
+  assert.equal(month.dates[0].intensity, 1);
+  assert.equal(month.dates[28].count, 2);
+  assert.equal(month.dates[28].intensity, 4);
+  assert.equal(app.run("monthDays('2026-03-01').dates.length"),31);
+  assert.equal(app.run("journeyResults({month:'2024-02-01',monthly:true}).length"),3);
+  assert.equal(app.run("journeyResults({date:'2024-02-29'}).length"),2);
+});
+
+test('Journey searches date, tap, tag, technique and archived text together', () => {
+  const app = boot({ ...v4, sessions: [{ ...v4.sessions[0], worked:['sweeps'], legacy:{fix:'Review'} }] });
+  assert.equal(app.run("journeyResults({search:'2026-09 rnc sweeps test escape review'}).length"),1);
+  assert.equal(app.run("journeyResults({search:'kimura'}).length"),0);
+});

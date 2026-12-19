@@ -12,6 +12,7 @@ function rerenderSheet() {
 }
 
 const ACTIONS = {
+  ...JOURNEY_ACTIONS,
   /* navigation */
   tab: el => {
     if (el.dataset.tab === 'skills') ui.skillsTab = 'library';
@@ -474,6 +475,8 @@ function finishRestore() {
   ui.libFilter = ui.libStage = 'all';
   ui.libSearch = '';
   ui.libraryScroll = 0;
+  ui.journeyMonth = ui.journeyDate = ui.logSearch = '';
+  ui.monthly = false;
   show('home');
   toast('Backup restored');
 }
@@ -531,6 +534,10 @@ document.addEventListener('pointerover', e => {
 let reviewSaveTimer;
 document.addEventListener('input', e => {
   const el = e.target;
+  if (el.hasAttribute('data-calendar-month') && /^\d{4}-\d{2}$/.test(el.value) && validDate(el.value + '-01')) {
+    selectCalendar(el.value + '-01', '', true);
+    return;
+  }
   if (draft?.kind === 'session') { logInput(el); return; }
   if (el.dataset.bind && draft) {
     draft[el.dataset.bind] = el.dataset.num ? (Number(el.value) || 0) : el.value;
