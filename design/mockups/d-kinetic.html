@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mat Log · D · Kinetic</title>
+<style>
+@font-face{font-family:'Unbounded';font-weight:600;src:url(../fonts/unbounded-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Unbounded';font-weight:800;src:url(../fonts/unbounded-latin-800-normal.woff2) format('woff2')}
+@font-face{font-family:'Inter';font-weight:100 900;src:url(../fonts/inter-latin-wght-normal.woff2) format('woff2')}
+:root{--cream:#f4f1ea;--ink:#121212;--ultra:#2d3cff;--lime:#c9f23a;--coral:#ff6a45;--mist:#e7e2d8}
+*{box-sizing:border-box;margin:0}
+body{background:var(--cream);color:var(--ink);font-family:Inter,sans-serif;width:390px;min-height:844px;-webkit-font-smoothing:antialiased;padding:0 14px 120px}
+.u{font-family:Unbounded;font-weight:800;letter-spacing:-.02em}
+header{display:flex;justify-content:space-between;align-items:center;padding:54px 4px 14px}
+header .hi{font-size:13px;color:#57534b}
+header .hi b{display:block;font-family:Unbounded;font-weight:800;font-size:22px;color:var(--ink);letter-spacing:-.03em}
+.belt{width:46px;height:46px;border-radius:50%;background:var(--ink);display:grid;place-items:center}
+.belt i{width:28px;height:9px;background:#fff;border-radius:2px;display:flex;justify-content:flex-end}.belt i::after{content:'';width:9px;background:#111;border-radius:0 2px 2px 0}
+.hero{background:var(--ultra);color:#fff;border-radius:30px;padding:20px;position:relative;overflow:hidden}
+.hero::after{content:'';position:absolute;right:-60px;bottom:-60px;width:210px;height:210px;border-radius:50%;border:34px solid rgba(255,255,255,.1)}
+.tagrow{display:flex;gap:6px}
+.tag{font-size:11px;font-weight:700;padding:6px 10px;border-radius:99px;background:rgba(255,255,255,.16)}
+.tag.l{background:var(--lime);color:var(--ink)}
+.hero h1{font-family:Unbounded;font-weight:800;font-size:34px;line-height:1.02;letter-spacing:-.035em;margin:16px 0 10px}
+.hero p{font-size:15px;line-height:1.45;opacity:.9;max-width:300px}
+.hero .prog{display:flex;gap:4px;margin-top:16px}
+.hero .prog i{flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.22)}.hero .prog i.d{background:#fff}.hero .prog i.t{background:var(--lime)}
+.hero .pl{display:flex;justify-content:space-between;font-size:12px;margin-top:8px;opacity:.85}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.tile{border-radius:26px;padding:16px;min-height:150px;display:flex;flex-direction:column;justify-content:space-between}
+.coral{background:var(--coral);color:var(--ink)}
+.lime{background:var(--lime)}
+.ink{background:var(--ink);color:#fff}
+.mist{background:var(--mist)}
+.tile .k{font-size:12px;font-weight:700}
+.tile .big{font-family:Unbounded;font-weight:800;font-size:40px;letter-spacing:-.04em;line-height:1}
+.tile .s{font-size:12px;opacity:.8;margin-top:4px}
+.dots{display:flex;gap:5px}.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink)}.dots i.d{background:var(--ink)}.dots i.p{border-style:dashed}
+.brief{background:#fff;border-radius:26px;padding:16px;margin-top:10px}
+.brief .h{display:flex;justify-content:space-between;align-items:center}
+.brief .h b{font-family:Unbounded;font-weight:800;font-size:16px;letter-spacing:-.02em}
+.brief .h span{font-size:12px;background:var(--ink);color:#fff;border-radius:99px;padding:5px 10px;font-weight:700}
+.it{display:flex;gap:12px;align-items:center;padding:11px 0 0}
+.it i{width:34px;height:34px;border-radius:12px;display:grid;place-items:center;font-style:normal;font-weight:800;font-size:13px;flex-shrink:0}
+.it .x{font-size:14px;font-weight:600;line-height:1.25}.it .y{font-size:12px;color:#77726a}
+nav{position:fixed;bottom:16px;left:14px;width:362px;height:66px;border-radius:33px;background:var(--ink);display:grid;grid-template-columns:1fr 1fr 70px 1fr 1fr;align-items:center}
+nav a{font-size:11px;font-weight:700;color:#8d8a84;text-align:center}nav a.on{color:#fff}
+nav .go{width:54px;height:54px;border-radius:50%;background:var(--lime);display:grid;place-items:center;font-size:30px;font-weight:400;margin:auto}
+</style></head><body>
+<header><div class="hi">Tuesday 22 Dec<b>Let's work, Zohayr</b></div><div class="belt"><i></i></div></header>
+<section class="hero">
+  <div class="tagrow"><span class="tag l">CAMP 1</span><span class="tag">DAY 3 OF 14</span></div>
+  <h1>Leg lock defence</h1>
+  <p>Ankle locks caught you 4× in your last 6 sessions. Two weeks to shut that door.</p>
+  <div class="prog"><i class="d"></i><i class="d"></i><i class="t"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div class="pl"><span>Sessions 2/6</span><span>Escapes 3/8</span><span>Ankle taps 0</span></div>
+</section>
+<section class="grid">
+  <div class="tile coral"><div class="k">NEXT SESSION</div><div><div class="big">18:00</div><div class="s">Tonight · 10th Planet</div></div></div>
+  <div class="tile lime"><div class="k">THIS WEEK</div><div><div class="big">1/3</div><div class="dots" style="margin-top:8px"><i class="d"></i><i class="p"></i><i class="p"></i></div></div></div>
+</section>
+<section class="brief">
+  <div class="h"><b>Tonight's brief</b><span>3 things</span></div>
+  <div class="it"><i style="background:var(--lime)">1</i><div><div class="x">Boot &amp; hide, 2 min each side</div><div class="y">Warm-up · camp drill</div></div></div>
+  <div class="it"><i style="background:var(--coral)">2</i><div><div class="x">Clear the knee line before standing</div><div class="y">Hunt in rolls</div></div></div>
+  <div class="it"><i style="background:#c9ccff">3</i><div><div class="x">Ask for 2 rounds from ashi</div><div class="y">Positional · log escapes</div></div></div>
+</section>
+<section class="grid">
+  <div class="tile ink"><div class="k">BLUE BELT PATH</div><div><div class="big">46%</div><div class="s">Mid white · lever: mat hours</div></div></div>
+  <div class="tile mist"><div class="k">STREAK</div><div><div class="big">4 wk</div><div class="s">Best: 6 weeks</div></div></div>
+</section>
+<nav><a class="on">Today</a><a>Log</a><div class="go">+</div><a>Game</a><a>Journey</a></nav>
+</body></html>

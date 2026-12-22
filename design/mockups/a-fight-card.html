@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mat Log · A · Fight Card</title>
+<style>
+@font-face{font-family:'Big Shoulders';font-weight:800;src:url(../fonts/big-shoulders-display-latin-800-normal.woff2) format('woff2')}
+@font-face{font-family:'Big Shoulders';font-weight:900;src:url(../fonts/big-shoulders-display-latin-900-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-weight:400;src:url(../fonts/barlow-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-weight:600;src:url(../fonts/barlow-latin-600-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow';font-weight:700;src:url(../fonts/barlow-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Barlow Condensed';font-weight:700;src:url(../fonts/barlow-condensed-latin-700-normal.woff2) format('woff2')}
+:root{--bg:#0b0b0c;--s1:#151516;--s2:#1f1f21;--line:#2a2a2d;--ink:#f3efe7;--ink2:#a9a59c;--ink3:#6c6962;--hot:#ff4f1a;--volt:#e6ff3c}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Barlow,sans-serif;width:390px;min-height:844px;-webkit-font-smoothing:antialiased;padding-bottom:110px}
+.cond{font-family:'Barlow Condensed';font-weight:700;text-transform:uppercase;letter-spacing:.08em}
+.disp{font-family:'Big Shoulders';font-weight:900;text-transform:uppercase;line-height:.86;letter-spacing:-.005em}
+header{display:flex;justify-content:space-between;align-items:center;padding:54px 20px 10px}
+.mark{font-family:'Big Shoulders';font-weight:900;font-size:22px;letter-spacing:.02em}
+.mark b{color:var(--hot)}
+.belt{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2)}
+.belt i{width:34px;height:10px;background:#f3efe7;display:flex;justify-content:flex-end}
+.belt i::after{content:'';width:11px;background:#111}
+.ticker{display:flex;gap:14px;padding:10px 20px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:12px;color:var(--ink2)}
+.ticker span b{color:var(--ink)}
+.ticker .live{color:var(--hot)}
+.event{padding:22px 20px 8px;position:relative}
+.event .k{font-size:12px;color:var(--hot)}
+.event h1{font-size:76px;margin:10px 0 2px}
+.event h1 em{font-style:normal;color:var(--hot)}
+.event p{font-size:15px;color:var(--ink2);line-height:1.4;max-width:320px;margin-top:10px}
+.event p b{color:var(--ink);font-weight:600}
+.why{display:inline-flex;gap:6px;align-items:center;margin-top:12px;font-size:12px;color:var(--ink);border-bottom:1px solid var(--hot);padding-bottom:2px}
+.tape{margin:20px 20px 0;border:1px solid var(--line);background:var(--s1)}
+.tape-h{display:flex;justify-content:space-between;align-items:baseline;padding:12px 14px;border-bottom:1px solid var(--line)}
+.tape-h .t{font-size:13px}
+.tape-h .d{font-family:'Big Shoulders';font-weight:800;font-size:22px}
+.tape-h .d span{color:var(--ink3);font-size:16px}
+.row{display:grid;grid-template-columns:1fr auto 64px;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);font-size:14px}
+.row:last-child{border-bottom:0}
+.row .v{font-family:'Big Shoulders';font-weight:800;font-size:22px}
+.bar{height:6px;background:var(--s2)}.bar i{display:block;height:100%;background:var(--hot)}
+.bar i.ok{background:var(--volt)}
+.next{margin:20px 20px 0;background:var(--ink);color:#0b0b0c;padding:16px}
+.next .top{display:flex;justify-content:space-between;align-items:baseline}
+.next .time{font-family:'Big Shoulders';font-weight:900;font-size:44px;line-height:.9}
+.next .where{font-size:12px}
+.rd{display:grid;grid-template-columns:52px 1fr;gap:10px;padding:10px 0;border-top:1px solid rgba(0,0,0,.15)}
+.rd:first-of-type{margin-top:12px}
+.rd .n{font-family:'Barlow Condensed';font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding-top:2px}
+.rd .x{font-weight:700;font-size:15px;line-height:1.25}
+.rd .y{font-size:12px;color:#55524c;margin-top:2px}
+.week{margin:20px 20px 0}
+.week .h{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-bottom:8px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.days div{height:46px;background:var(--s1);border:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between;padding:5px 6px;font-size:10px;color:var(--ink3)}
+.days .done{background:var(--hot);border-color:var(--hot);color:#0b0b0c}
+.days .plan{border:1px dashed var(--ink2);color:var(--ink)}
+.days .today{outline:2px solid var(--ink);outline-offset:1px}
+.days b{font-family:'Big Shoulders';font-size:16px}
+nav{position:fixed;bottom:0;left:0;width:390px;height:92px;background:rgba(11,11,12,.94);border-top:1px solid var(--line);display:grid;grid-template-columns:1fr 1fr 96px 1fr 1fr;align-items:center;padding-bottom:20px}
+nav a{font-family:'Barlow Condensed';font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);text-align:center}
+nav a.on{color:var(--ink)}
+nav .go{height:56px;background:var(--hot);color:#0b0b0c;display:flex;align-items:center;justify-content:center;font-family:'Big Shoulders';font-size:20px;letter-spacing:.04em;margin:0 6px}
+</style></head><body>
+<header><div class="mark">MAT<b>/</b>LOG</div><div class="belt"><i></i>White · 0</div></header>
+<div class="ticker cond"><span class="live">● Camp 1</span><span>Day <b>3</b>/14</span><span>Week <b>1</b>/3</span><span>Streak <b>4</b> wk</span></div>
+<section class="event">
+  <div class="k cond">Main event · your #1 priority</div>
+  <h1 class="disp">Leg lock<br><em>defence</em></h1>
+  <p>Ankle locks caught you <b>4× in your last 6 sessions</b>. It's your most frequent tap by a distance.</p>
+  <span class="why cond">Why this? 9 data points →</span>
+</section>
+<section class="next">
+  <div class="top"><div class="time">18:00</div><div class="where cond">Tonight · 10th Planet</div></div>
+  <div class="rd"><div class="n">Warm-up</div><div><div class="x">Boot &amp; hide, 2 min each side</div><div class="y">Camp drill · ask any partner</div></div></div>
+  <div class="rd"><div class="n">Hunt</div><div><div class="x">Clear the knee line before you stand</div><div class="y">From your Lachlan Giles note</div></div></div>
+  <div class="rd"><div class="n">Ask</div><div><div class="x">2 rounds starting in ashi, defending</div><div class="y">Positional · log escapes after</div></div></div>
+</section>
+<section class="tape">
+  <div class="tape-h"><span class="t cond">Tale of the tape · camp 1</span><span class="d">3<span>/14</span></span></div>
+  <div class="row"><span>Sessions</span><span class="v">2/6</span><div class="bar"><i style="width:33%"></i></div></div>
+  <div class="row"><span>Ankle-lock taps</span><span class="v">0</span><div class="bar"><i class="ok" style="width:100%"></i></div></div>
+  <div class="row"><span>Positional escapes</span><span class="v">3/8</span><div class="bar"><i style="width:38%"></i></div></div>
+  <div class="row"><span>Study</span><span class="v">1/2</span><div class="bar"><i style="width:50%"></i></div></div>
+</section>
+<section class="week">
+  <div class="h cond"><span>This week · target 3</span><span>1 done · 2 planned</span></div>
+  <div class="days"><div class="done">M<b>✓</b></div><div class="plan today">T<b>18</b></div><div>W</div><div class="plan">T<b>12</b></div><div>F</div><div>S</div><div>S</div></div>
+</section>
+<nav><a class="on">Today</a><a>Log</a><div class="go">DEBRIEF</div><a>Game</a><a>Journey</a></nav>
+</body></html>

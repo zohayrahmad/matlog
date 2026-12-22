@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Mat Log · C · Tactical Map</title>
+<style>
+@font-face{font-family:'Inter';font-weight:100 900;src:url(../fonts/inter-latin-wght-normal.woff2) format('woff2')}
+@font-face{font-family:'JB';font-weight:400;src:url(../fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2')}
+@font-face{font-family:'JB';font-weight:600;src:url(../fonts/jetbrains-mono-latin-600-normal.woff2) format('woff2')}
+:root{--bg:#070b16;--s1:#0d1424;--s2:#131c31;--line:#1e2a44;--ink:#e8eefc;--ink2:#93a1c0;--ink3:#5b6a8c;--leak:#ff4d6a;--warn:#ffb547;--ok:#35e0a1;--cyan:#59d8ff}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:Inter,sans-serif;width:390px;min-height:844px;-webkit-font-smoothing:antialiased;padding-bottom:110px}
+.mono{font-family:JB,monospace}
+header{display:flex;justify-content:space-between;align-items:center;padding:54px 18px 6px}
+.brand{font-weight:800;font-size:18px;letter-spacing:-.02em}.brand span{color:var(--cyan)}
+.chip{font-family:JB;font-size:11px;color:var(--ink2);border:1px solid var(--line);padding:5px 9px;border-radius:6px}
+.map{margin:10px 18px 0;background:var(--s1);border:1px solid var(--line);border-radius:18px;position:relative;overflow:hidden}
+.map .cap{display:flex;justify-content:space-between;padding:12px 14px 0;font-family:JB;font-size:11px;color:var(--ink3)}
+svg{display:block}
+.node rect{fill:var(--s2);stroke:var(--line)}
+.node text{font-family:Inter;font-size:11.5px;font-weight:600;fill:var(--ink)}
+.node .sub{font-family:JB;font-size:9.5px;font-weight:400;fill:var(--ink2)}
+.leak rect{stroke:var(--leak);stroke-width:1.5;fill:rgba(255,77,106,.12)}
+.warn rect{stroke:var(--warn);fill:rgba(255,181,71,.08)}
+.good rect{stroke:var(--ok);fill:rgba(53,224,161,.08)}
+.edge{stroke:#26365a;stroke-width:1.5;fill:none}
+.edge.hot{stroke:var(--leak);stroke-dasharray:4 4}
+.pulse{fill:none;stroke:var(--leak);opacity:.5}
+.legend{display:flex;gap:12px;padding:0 14px 12px;font-family:JB;font-size:10px;color:var(--ink3)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px;vertical-align:0}
+.coach{margin:14px 18px 0;padding:16px;border-radius:18px;background:linear-gradient(160deg,rgba(255,77,106,.16),rgba(255,77,106,.02) 60%),var(--s1);border:1px solid rgba(255,77,106,.35)}
+.coach .k{font-family:JB;font-size:11px;color:var(--leak);letter-spacing:.06em}
+.coach h1{font-size:30px;font-weight:800;letter-spacing:-.03em;margin:6px 0 6px}
+.coach p{font-size:14px;color:var(--ink2);line-height:1.45}
+.coach p b{color:var(--ink)}
+.evi{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.evi div{background:rgba(7,11,22,.6);border:1px solid var(--line);border-radius:10px;padding:8px}
+.evi b{display:block;font-family:JB;font-size:18px;font-weight:600}
+.evi span{font-size:10.5px;color:var(--ink3)}
+.next{margin:14px 18px 0;padding:14px 16px;border-radius:18px;background:var(--s1);border:1px solid var(--line)}
+.next .h{display:flex;justify-content:space-between;font-size:13px;color:var(--ink2)}
+.next .h b{color:var(--ink);font-family:JB}
+.step{display:flex;gap:10px;align-items:flex-start;padding-top:10px;font-size:14px}
+.step i{font-style:normal;font-family:JB;font-size:11px;color:var(--cyan);border:1px solid var(--line);border-radius:6px;padding:2px 6px;flex-shrink:0}
+.wk{display:flex;gap:6px;margin:14px 18px 0}
+.wk div{flex:1;height:34px;border-radius:8px;background:var(--s1);border:1px solid var(--line);font-family:JB;font-size:10px;color:var(--ink3);display:grid;place-items:center}
+.wk .d{background:var(--cyan);border-color:var(--cyan);color:#06101f}
+.wk .p{border-style:dashed;border-color:var(--ink2);color:var(--ink)}
+nav{position:fixed;bottom:14px;left:18px;width:354px;height:64px;background:rgba(13,20,36,.92);border:1px solid var(--line);border-radius:22px;display:grid;grid-template-columns:1fr 1fr 64px 1fr 1fr;align-items:center;backdrop-filter:blur(14px)}
+nav a{font-size:11px;font-weight:600;color:var(--ink3);text-align:center}
+nav a.on{color:var(--ink)}
+nav .go{width:52px;height:52px;border-radius:16px;background:var(--cyan);color:#06101f;font-size:28px;font-weight:300;display:grid;place-items:center;margin:auto}
+</style></head><body>
+<header><div class="brand">mat<span>.</span>log</div><div class="chip">TUE 22 DEC · CAMP 1 · D3/14</div></header>
+<section class="map">
+  <div class="cap"><span>YOUR GAME · LAST 30 DAYS</span><span>62 SESSIONS</span></div>
+  <svg width="352" height="236" viewBox="0 0 352 236">
+    <path class="edge" d="M176 40 L90 96"/><path class="edge" d="M176 40 L262 96"/>
+    <path class="edge" d="M90 96 L90 160"/><path class="edge" d="M262 96 L262 160"/><path class="edge" d="M262 160 L176 206"/>
+    <path class="edge hot" d="M90 96 L176 206"/><path class="edge" d="M90 160 L176 206"/>
+    <circle class="pulse" cx="176" cy="206" r="30"/>
+    <g class="node warn" transform="translate(126 20)"><rect width="100" height="40" rx="10"/><text x="12" y="18">Standing</text><text class="sub" x="12" y="31">7 flags · 1 TD</text></g>
+    <g class="node warn" transform="translate(28 76)"><rect width="124" height="40" rx="10"/><text x="12" y="18">Guard bottom</text><text class="sub" x="12" y="31">retention 8/12 flags</text></g>
+    <g class="node good" transform="translate(200 76)"><rect width="124" height="40" rx="10"/><text x="12" y="18">Passing</text><text class="sub" x="12" y="31">vs newer 7–1–0</text></g>
+    <g class="node" transform="translate(28 140)"><rect width="124" height="40" rx="10"/><text x="12" y="18">Escapes</text><text class="sub" x="12" y="31">mount · side · back</text></g>
+    <g class="node good" transform="translate(200 140)"><rect width="124" height="40" rx="10"/><text x="12" y="18">Control &amp; finish</text><text class="sub" x="12" y="31">landed 6 subs</text></g>
+    <g class="node leak" transform="translate(116 186)"><rect width="120" height="40" rx="10"/><text x="12" y="18">Legs</text><text class="sub" x="12" y="31">caught 4× · 6 sess</text></g>
+  </svg>
+  <div class="legend"><span><i style="background:var(--leak)"></i>leak</span><span><i style="background:var(--warn)"></i>shaky</span><span><i style="background:var(--ok)"></i>working</span></div>
+</section>
+<section class="coach">
+  <div class="k">PRIORITY 01 · LEG LOCK DEFENCE</div>
+  <h1>Stop the ankle locks.</h1>
+  <p><b>Ankle locks caught you 4×</b> in your last 6 sessions, more than every other submission combined.</p>
+  <div class="evi"><div><b>4</b><span>ankle taps</span></div><div><b>2/8</b><span>ashi escapes</span></div><div><b>1</b><span>study left</span></div></div>
+</section>
+<section class="next">
+  <div class="h"><span>Next · 10th Planet</span><b>TONIGHT 18:00</b></div>
+  <div class="step"><i>WARM</i>Boot &amp; hide, 2 min each side</div>
+  <div class="step"><i>HUNT</i>Clear the knee line before you stand</div>
+  <div class="step"><i>ASK</i>2 positional rounds from ashi, defending</div>
+</section>
+<div class="wk"><div class="d">M</div><div class="p">T</div><div>W</div><div class="p">T</div><div>F</div><div>S</div><div>S</div></div>
+<nav><a class="on">Today</a><a>Log</a><div class="go">+</div><a>Game</a><a>Journey</a></nav>
+</body></html>
