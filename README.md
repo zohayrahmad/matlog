@@ -7,7 +7,7 @@ Your no-gi BJJ coach between classes. A static web app with no build step, serve
 ## The loop
 **Plan → Train → Debrief → Adjust.** Every screen serves it.
 
-- **Today.** The coach's #1 priority with the evidence behind it. A brief for your next class: a warm-up drill, what to hunt and a positional round to ask for. Your camp, your week and coach notes.
+- **Today.** A training card first: this week against your target, the days, and 12 weeks of mat time with your blue belt %. Then the coach's #1 priority with the evidence behind it. A brief for your next class: a warm-up drill, what to hunt and a positional round to ask for. Your camp, your week and coach notes.
 - **Debrief.** Three taps (how it went → confirm length and rounds → save), or say it and the form fills itself. Optional:
   - rounds by partner level (higher, similar, newer × won, even, lost);
   - what went well and what held you back;
@@ -22,8 +22,17 @@ Your no-gi BJJ coach between classes. A static web app with no build step, serve
   Recent sessions count more. It also calls out where your ratings disagree with the mat, and what's going well.
 - **Camps.** Two-week blocks on one theme, with objectives measured from your debriefs. These cover sessions, fewer taps, positional reps, the camp drill, study and landing it live. Each camp ends in a review and a proposal for the next one, and can build towards a competition.
 - **Study.** Instructional topics per area, linked as YouTube searches so they never go stale. Log one takeaway and it shows up in your next brief.
-- **Game.** Your jiu-jitsu as a map coloured by evidence (leak, shaky, working). Area pages with coaching points, moves and study. The full 205-move library with two-tap ratings, history and undo.
-- **Journey.** The blue belt path (mat time, your 24 checks capped where the mat disagrees, results by partner level, consistency), with the two biggest levers and a projection. Also: rounds by partner, submissions for and against, weekly volume, an injury log, camps, competitions and a printable coach report.
+- **Game.** Your move numbers up front (blue-belt core progress, known, in rolls, reliable, library size). The library is grouped by position with progress per group, a blue-belt-core / all-moves switch, search and level filters, plus two-tap ratings with history and undo. Also a map of your game coloured by evidence (leak, shaky, working), and area pages with coaching points, moves and study.
+- **Journey.**
+  - **Blue belt:** a readiness gauge with four pillars:
+    - mat time against ~300h;
+    - technique, from your 24 checks (capped where the mat disagrees) plus the 69 blue-belt core moves;
+    - live rounds, weighted to higher belts;
+    - consistency against 3 a week.
+
+    It also lists six concrete gates, your fastest levers and a dated projection. The benchmarks are about 2.3 years on average from white to blue (Gold BJJ survey) and 250–400 mat hours typically.
+  - **Training:** sessions per week, rounds by partner, submissions and body.
+  - **Record:** camps, competitions and the printable coach report.
 - **Schedule.** Class times drive the brief, planned days and the after-class debrief prompt. Export them to your calendar (`.ics`) with reminders.
 
 ## Your data

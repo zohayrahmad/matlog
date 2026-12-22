@@ -122,3 +122,23 @@ test('blue belt path: the mat caps a flattering rating', () => {
   const defence = p.areas.find(a => a.short === 'Defence');
   assert.ok(!defence.evidence || defence.score <= defence.rated);
 });
+
+test('blue belt path: benchmarks, gates and projection hold together', () => {
+  const s = state();
+  const p = bluePath(s, analyse(s), '2026-12-22');
+  assert.equal(p.pillars.reduce((a, x) => a + x.weight, 0).toFixed(2), '1.00');
+  assert.equal(p.gates.length, 6);
+  assert.ok(p.gates.every(g => g.progress >= 0 && g.progress <= 1 && typeof g.met === 'boolean'));
+  const time = p.pillars.find(x => x.id === 'time');
+  assert.ok(Math.abs(time.score - Math.min(1, p.hours / 300)) < 1e-9, 'mat time is measured against ~300h');
+  // More hours never projects a later date.
+  if (p.projection.atTarget && p.projection.earlyAtTarget) assert.ok(p.projection.earlyAtTarget <= p.projection.atTarget);
+  // Blue-belt core coverage counts only core moves.
+  assert.ok(p.core.total > 0 && p.core.working <= p.core.known && p.core.known <= p.core.total);
+  // Losing every round to higher belts can't score full marks for live rounds.
+  const lossy = { ...s, sessions: s.sessions.map(x => ({ ...x, rolls: { higher: { loss: 3 } } })) };
+  const q = bluePath(lossy, analyse(lossy), '2026-12-22');
+  const live = q.pillars.find(x => x.id === 'live');
+  assert.ok(live.score == null || live.score < 0.5);
+  assert.equal(q.gates.find(g => g.id === 'higher').met, false);
+});

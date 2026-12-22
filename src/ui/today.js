@@ -3,8 +3,9 @@ import { Icon } from './h.js';
 import { getState, view, openSheet, go, commit } from './app-state.js';
 import { Bar, SheetBody, CloseX, plural } from './kit.js';
 import { upcoming, debriefDue, weekPlan, scheduleOf, usualDays } from '../core/schedule.js';
-import { counted, weekStreak, weekCount } from '../core/stats.js';
-import { weekStart, todayISO, fmtShort, fmtDay, DAY_SHORT, daysBetween, clock } from '../core/dates.js';
+import { counted, weekStreak, weekCount, weeklySeries, totals, between } from '../core/stats.js';
+import { weekStart, todayISO, fmtShort, fmtDay, DAY_SHORT, daysBetween, clock, addDays, monthShort } from '../core/dates.js';
+import { SegRing, AreaChart } from './charts.js';
 import { newCamp, campEnded } from '../core/camps.js';
 import { startCamp } from '../core/ops.js';
 import { AREA } from '../core/areas.js';
@@ -37,12 +38,9 @@ export function Today() {
   const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const first = (s.profile?.name || '').trim().split(' ')[0];
   return html`<div class="screen">
-    <div class="greet"><div class="d">${fmtDay(today)}</div><h1>${hello}${first ? `, ${first}` : ''}</h1></div>
-    <div class="ticker" aria-label="Status">
-      ${camp && html`<span class="live">${camp.title} · day ${cp.day} of ${cp.days}</span>`}
-      <span>This week <b>${thisWeek}${target ? `/${target}` : ''}</b></span>
-      <span>Streak <b>${streak} wk</b></span>
-    </div>
+    <div class="greet"><div class="d">${fmtDay(today)}</div><h1>${hello}${first ? `, ${first}` : ''}</h1>
+      ${camp && html`<a class="camp-chip" href="#/camp"><i/>${camp.title} camp · day ${cp.day} of ${cp.days}</a>`}</div>
+    <${HomeHero} sessions=${sessions} today=${today} target=${target} thisWeek=${thisWeek} streak=${streak}/>
 
     ${camp && campEnded(camp, today) && html`<button class="banner" onClick=${() => go('camp')}>
       <div><div class="t">${camp.title} · finished ${fmtShort(camp.end)}</div><div class="disp">See the verdict</div></div>${Icon.plus()}</button>`}
@@ -67,11 +65,6 @@ export function Today() {
     <${NextSession}/>
 
     ${camp && html`<section class="sec"><div class="sec-h"><span class="lbl">Camp</span><a class="more" href="#/camp">Open</a></div><${CampTape} p=${cp} compact/></section>`}
-
-    <section class="sec">
-      <div class="sec-h"><span class="lbl">This week</span><span class="lbl faint">${thisWeek}${target ? ` of ${target}` : ''} sessions</span></div>
-      <${Week}/>
-    </section>
 
     <${CoachNotes} a=${a}/>
     <${StudyNext} area=${top?.area}/>
@@ -120,6 +113,43 @@ function NextSession() {
       ${!next && html`<button class="btn sm ghost" onClick=${() => openSettings('schedule')}>Set class times</button>`}
     </div>
     ${!next && usual.length ? html`<p class="tiny" style="margin-top:10px;color:var(--inv-ink2)">You usually train ${usual.map(i => DAY_SHORT[i]).join(', ')}. Add those classes and the brief will know when you're on next.</p>` : ''}
+  </section>`;
+}
+
+/* The main visual: this week against your target, the days, and 12 weeks of mat time. */
+function HomeHero({ sessions, today, target, thisWeek, streak }) {
+  const p = view.path();
+  const weeks = weeklySeries(sessions, 12, today);
+  const last = weeks.length - 1;
+  const avgSession = p.sessions ? p.hours / p.sessions : 1;
+  const weekMins = totals(between(sessions, weekStart(today), addDays(weekStart(today), 7))).minutes;
+  const avg = p.recentHours;
+  const data = weeks.map((w, i) => ({
+    v: w.minutes / 60,
+    label: i === 0 || w.week.slice(5, 7) !== weeks[i - 1].week.slice(5, 7) ? monthShort(Number(w.week.slice(5, 7)) - 1) : '',
+    tip: `${i === last ? 'this week' : `w/c ${fmtShort(w.week)}`} · ${plural(w.count, 'session')}`,
+  }));
+  const left = target ? Math.max(0, target - thisWeek) : 0;
+  const hm = m => (m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${Math.round(m % 60)}m` : ''}` : `${Math.round(m)}m`);
+  return html`<section class="hero-card" aria-label="Your training">
+    <div class="hc-top">
+      <div>
+        <div class="lbl">This week</div>
+        <div class="hc-big">${thisWeek}${target ? html`<span>/${target}</span>` : ''}</div>
+        <div class="hc-sub">${thisWeek ? `${hm(weekMins)} on the mat` : 'No sessions yet'}${streak ? ` · ${streak} wk streak` : ''}</div>
+      </div>
+      <${SegRing} value=${thisWeek} of=${target || Math.max(1, thisWeek)} label=${`${thisWeek} of ${target} sessions this week`}>
+        ${target && left === 0 ? html`<b>Done</b><span>target hit</span>` : html`<b>${left || thisWeek}</b><span>${target ? 'to go' : 'sessions'}</span>`}
+      </${SegRing}>
+    </div>
+    <${Week}/>
+    <div class="hc-chart-h"><span class="lbl">Mat time · 12 weeks</span><span class="hc-avg"><b>${avg.toFixed(1)}h</b> a week</span></div>
+    <${AreaChart} data=${data} height=${118} target=${target ? target * avgSession : null} targetLabel=${target ? `Target ${(target * avgSession).toFixed(1)}h` : ''}
+      fmt=${v => `${v.toFixed(1)}h`} label=${`Mat hours per week for 12 weeks, averaging ${avg.toFixed(1)} hours`}/>
+    <a class="hc-foot" href="#/journey">
+      <span class="hc-belt"><i style=${{ width: p.pct + '%' }}/></span>
+      <span>Blue belt <b>${p.pct}%</b></span><span class="faint">${Math.round(p.hours)}h total</span><span class="chev">›</span>
+    </a>
   </section>`;
 }
 

@@ -6,106 +6,178 @@ import { Bar, Lv, SheetBody, SheetFoot, CloseX, Chip, Seg, Back, plural } from '
 import { CampTape } from './today.js';
 import { openDrills } from './drills.js';
 import { openStudyLog } from './game.js';
-import { counted, rollStats, recent, tapSummary, subLabel, weeklySeries, bestStreak, perWeek, injuries, LEVELS } from '../core/stats.js';
+import { counted, rollStats, recent, tapSummary, subLabel, weeklySeries, bestStreak, perWeek, injuries, totals, LEVELS } from '../core/stats.js';
+import { HOURS_TARGET, HOURS_RANGE, PACE_TARGET } from '../core/readiness.js';
+import { STATE_LABELS } from '../core/catalogue.js';
+import { Gauge, BarChart } from './charts.js';
 import { AREA, AREAS, inferTags } from '../core/areas.js';
 import { COMMON_SUBS } from '../core/catalogue.js';
 import { newCamp, campProgress, campReview, campEnded } from '../core/camps.js';
 import { startCamp, closeCamp, abandonCamp, upsertComp, deleteComp, saveMatch, deleteMatch, addWeighIn } from '../core/ops.js';
-import { todayISO, fmtShort, fmtDay, addDays, daysBetween, fmtMonth } from '../core/dates.js';
+import { todayISO, fmtShort, fmtDay, addDays, daysBetween, fmtMonth, monthShort } from '../core/dates.js';
 
 const RUBRIC_AREA = { 0: 'mount-bottom', 1: 'choke-defence', 2: 'standup', 3: 'guard-retention', 4: 'sweeps', 5: 'passing', 6: 'top-control', 7: 'finishing' };
 
-export function Journey() {
+export function Journey({ route = [] }) {
+  const tab = route[1] === 'training' ? 'training' : route[1] === 'record' ? 'record' : 'belt';
+  return html`<div class="screen">
+    <div class="title-row"><h1 class="disp">Journey</h1></div>
+    <div class="sec" style="margin-top:14px"><${Seg} value=${tab} onChange=${v => go(v === 'belt' ? 'journey' : 'journey/' + v)} options=${[['belt', 'Blue belt'], ['training', 'Training'], ['record', 'Record']]}/></div>
+    ${tab === 'belt' && html`<${BlueBelt}/>`}
+    ${tab === 'training' && html`<${Training}/>`}
+    ${tab === 'record' && html`<${Record}/>`}
+  </div>`;
+}
+
+const Panel = ({ title, meta, children, cls = '' }) => html`<section class=${'panel ' + cls}>
+  ${title && html`<div class="panel-h"><h2>${title}</h2>${meta ? html`<span>${meta}</span>` : ''}</div>`}${children}</section>`;
+
+const BeltBar = ({ color, stripes = 0, label }) => html`<div class="bb-belt">
+  <div class=${'beltbig ' + color}><span class="tip">${[1, 2, 3, 4].map(i => html`<i class=${i <= stripes ? 'on' : ''}/>`)}</span></div>
+  <span class="tiny muted">${label}</span></div>`;
+
+/* ---------- blue belt ---------- */
+function BlueBelt() {
   const s = getState();
   const p = view.path();
+  const met = p.gates.filter(g => g.met).length;
+  const tone = sc => (sc == null ? '' : sc >= 0.75 ? 'good' : sc >= 0.4 ? '' : 'low');
+  const proj = p.projection;
+  const milestones = [
+    { date: todayISO(), title: 'Today', sub: `${Math.round(p.hours)}h · ${Math.floor(p.months)} months · ${p.sessions} sessions`, now: true },
+    proj.earlyAtTarget && { date: proj.earlyAtTarget, title: `${HOURS_RANGE[0]}h, the early end`, sub: `Training ${proj.target}× a week` },
+    proj.typicalAge && { date: proj.typicalAge, title: 'Average time to blue', sub: '~2.3 years after your first session' },
+    proj.atTarget && { date: proj.atTarget, title: `${HOURS_TARGET}h at ${proj.target}× a week`, sub: 'Your weekly target' },
+    proj.atRecent && { date: proj.atRecent, title: `${HOURS_TARGET}h at your current pace`, sub: `${proj.recentHours.toFixed(1)}h a week over the last 12 weeks` },
+  ].filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
+  return html`
+    <section class="bb-hero">
+      <${Gauge} value=${p.pct / 100} size=${236} label=${`Blue belt readiness ${p.pct}%, ${p.stage}`}>
+        <div class="lbl">Blue belt readiness</div>
+        <div class="bb-pct">${p.pct}<span>%</span></div>
+        <div class="bb-stage">${p.stage}</div>
+      </${Gauge}>
+      <div class="bb-belts">
+        <${BeltBar} color="white" stripes=${s.stripes} label=${`White · ${plural(s.stripes, 'stripe')}`}/>
+        <span class="bb-arrow">${Icon.chev ? Icon.chev() : '→'}</span>
+        <${BeltBar} color="blue" label="Blue"/>
+      </div>
+      <div class="bb-gates" aria-label=${`${met} of ${p.gates.length} gates met`}>
+        ${[...p.gates].sort((x, y) => y.met - x.met).map(g => html`<i class=${g.met ? 'on' : ''}/>`)}<span><b>${met} of ${p.gates.length}</b> blue belt gates met</span>
+      </div>
+    </section>
+
+    <div class="pillars">${p.pillars.map(x => html`<div class=${'pillar ' + tone(x.score)}>
+      <div class="pl-h"><span>${x.label}</span><em>${Math.round(x.weight * 100)}%</em></div>
+      <div class="pl-v">${x.value}</div><div class="pl-of">${x.of}</div>
+      <div class="pl-bar"><i style=${{ width: (x.score || 0) * 100 + '%' }}/></div>
+      <div class="pl-d">${x.detail}</div></div>`)}</div>
+
+    <${Panel} title="Fastest ways forward">
+      ${p.levers.map((l, i) => html`<div class="lever"><span class="n">${i + 1}</span><div><b>${l.label}</b><p>${l.text}</p></div></div>`)}
+    </${Panel}>
+
+    <${Panel} title="Blue belt gates" meta=${`${met} of ${p.gates.length}`}>
+      ${p.gates.map(g => html`<div class=${'gate' + (g.met ? ' met' : '')}>
+        <span class="gate-ic">${g.met ? '✓' : ''}</span>
+        <div class="gate-m"><div class="gate-t"><span>${g.label}</span><b>${g.now}</b></div>
+          ${!g.met && html`<div class="pl-bar"><i style=${{ width: g.progress * 100 + '%' }}/></div>`}</div></div>`)}
+    </${Panel}>
+
+    <${Panel} title="When you could get there" meta="Projection">
+      <div class="timeline">${milestones.map(m => html`<div class=${'tl' + (m.now ? ' now' : '')}>
+        <span class="tl-d">${m.now ? 'Now' : html`${monthShort(Number(m.date.slice(5, 7)) - 1)}<br/>${m.date.slice(0, 4)}`}</span><i/>
+        <div><b>${m.title}</b><span>${m.sub}</span></div></div>`)}</div>
+      <p class="tiny faint" style="margin-top:12px">Mat time is the slowest part and the easiest to predict. Train more often and every date moves closer.</p>
+    </${Panel}>
+
+    <${Panel} title="The 24 blue belt checks" meta="Rated vs the mat">
+      ${p.areas.map(a => { const st = a.evidence?.status; return html`<a class="chk" href=${'#/game/area/' + RUBRIC_AREA[a.area]}>
+        <div class="chk-t"><span>${a.name}</span>${st ? html`<span class=${'pill ' + (st === 'leak' ? 'hot' : st === 'shaky' ? 'warn' : 'good')}>${st}</span>` : html`<span class="pill">quiet</span>`}</div>
+        <div class="chk-bar" aria-label=${`Rated ${Math.round(a.rated * 100)}%, mat supports ${Math.round(a.score * 100)}%`}>
+          <i class="rated" style=${{ width: a.rated * 100 + '%' }}/><i class="mat" style=${{ width: a.score * 100 + '%' }}/></div>
+        <div class="chk-s">${a.checks.map(c => STATE_LABELS[c.level] === 'Unknown' ? `${c.label}: not rated` : `${c.label}: ${STATE_LABELS[c.level].toLowerCase()}`).join(' · ')}</div>
+      </a>`; })}
+      <div class="legend" style="margin-top:12px"><span><i style="background:var(--accent)"/>What the mat supports</span><span><i style="background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent) inset"/>Your rating</span></div>
+    </${Panel}>
+
+    <p class="tiny faint sec" style="margin-top:18px">How this works: mat time (35%) against ~${HOURS_TARGET}h, technique (35%) from your 24 checks capped where the mat disagrees plus the ${p.core.total} blue-belt core moves, live rounds (20%) weighted to higher belts, consistency (10%) against ${PACE_TARGET} a week. Benchmarks: ~2.3 years average from white to blue (Gold BJJ survey of 1,948 people), 250–400 mat hours typical. Promotion is your coach's call.</p>`;
+}
+
+/* ---------- training ---------- */
+function Training() {
+  const s = getState();
   const sessions = counted(s);
   const today = todayISO();
   const rolls = rollStats(recent(sessions, 120, today));
   const taps = tapSummary((s.taps || []).filter(t => t.date && daysBetween(t.date, today) <= 90));
   const weeks = weeklySeries(sessions, 12, today);
   const target = s.goals?.perWeek || 0;
-  const maxW = Math.max(target, ...weeks.map(w => w.count), 1);
-  const inj = injuries(sessions).slice(0, 4);
+  const inj = injuries(sessions).slice(0, 5);
+  const year = today.slice(0, 4);
+  const yearList = sessions.filter(x => x.date.startsWith(year));
+  const data = weeks.map((w, i) => ({ v: w.count, cur: i === weeks.length - 1,
+    label: i === 0 || w.week.slice(5, 7) !== weeks[i - 1].week.slice(5, 7) ? fmtShort(w.week).split(' ')[1] : '',
+    tip: `${i === weeks.length - 1 ? 'This week' : `Week of ${fmtShort(w.week)}`}: ${plural(w.count, 'session')}, ${(w.minutes / 60).toFixed(1)}h` }));
+  const maxSub = Math.max(1, ...taps.caughtBy.map(x => x[1]), ...taps.caught.map(x => x[1]));
+  return html`
+    <${Panel} title="Sessions per week" meta="12 weeks">
+      <${BarChart} data=${data} height=${120} target=${target} targetLabel=${target ? `Target ${target}` : ''} label="Sessions per week for 12 weeks"/>
+      <div class="statrow">
+        <div><b>${perWeek(sessions, 12, today).toFixed(1)}</b><span>per week</span></div>
+        <div><b>${yearList.length}</b><span>in ${year}</span></div>
+        <div><b>${Math.round(totals(yearList).hours)}h</b><span>in ${year}</span></div>
+        <div><b>${bestStreak(sessions, target || 1)}</b><span>best streak</span></div>
+      </div>
+    </${Panel}>
+
+    <${Panel} title="Rounds by partner" meta="120 days">
+      ${LEVELS.map(l => { const r = rolls[l.id]; const n = r.n || 1; return html`<div class="lvl-row">
+        <span class="lbl">${l.label}</span>
+        <div class="stack" aria-label=${`${r.win} won, ${r.even} even, ${r.loss} lost`}>${r.n ? html`<i class="w" style=${{ width: r.win / n * 100 + '%' }}/><i class="e" style=${{ width: r.even / n * 100 + '%' }}/><i class="l" style=${{ width: r.loss / n * 100 + '%' }}/>` : ''}<span class="mark" style=${{ left: l.benchmark * 100 + '%' }}/></div>
+        <span class="num">${r.n ? `${r.win}–${r.even}–${r.loss}` : '–'}</span></div>`; })}
+      <div class="legend"><span><i style="background:var(--good)"/>Won</span><span><i style="background:var(--ink3)"/>Even</span><span><i style="background:var(--bad)"/>Lost</span><span><i style="background:var(--ink);border-radius:1px;width:2px;height:10px"/>Blue belt level</span></div>
+    </${Panel}>
+
+    <${Panel} title="Submissions" meta="90 days">
+      <div class="subs">
+        <div><div class="subs-h bad"><b>${taps.against}</b> caught you</div>${taps.caughtBy.slice(0, 5).map(([k, n]) => html`<div class="sub-r"><span>${subLabel(k)}</span><i style=${{ width: n / maxSub * 100 + '%' }}/><b>${n}</b></div>`)}${!taps.against ? html`<p class="small muted">Nothing logged.</p>` : ''}</div>
+        <div><div class="subs-h good"><b>${taps.landed}</b> you caught</div>${taps.caught.slice(0, 5).map(([k, n]) => html`<div class="sub-r good"><span>${subLabel(k)}</span><i style=${{ width: n / maxSub * 100 + '%' }}/><b>${n}</b></div>`)}${!taps.landed ? html`<p class="small muted">Nothing logged.</p>` : ''}</div>
+      </div>
+    </${Panel}>
+
+    ${inj.length ? html`<${Panel} title="Body" meta="Recent knocks">
+      ${inj.map(i => html`<div class="kv"><span>${i.text}</span><span class="faint">${fmtShort(i.date)}</span></div>`)}</${Panel}>` : ''}`;
+}
+
+/* ---------- record ---------- */
+function Record() {
+  const s = getState();
+  const today = todayISO();
   const camps = (s.camps || []).slice().reverse();
   const comps = (s.comps || []).slice().sort((a, b) => b.date.localeCompare(a.date));
   const record = comps.flatMap(c => c.matches || []);
-  const year = today.slice(0, 4);
-  const yearList = sessions.filter(x => x.date.startsWith(year));
-  return html`<div class="screen">
-    <div class="title-row"><h1 class="disp">Journey</h1></div>
-
-    <section class="sec" aria-label="Blue belt path">
-      <div class="row between"><span class="lbl hot">Blue belt path</span><span class="lbl">${p.stage}</span></div>
-      <div class="bigbelt" role="img" aria-label=${`${p.pct}% of the way, predicted ${p.stripes} stripes`}>
-        <div class="fill" style=${{ width: `calc((100% - 92px) * ${p.pct / 100})` }}/>
-        <div class="rank">${[1, 2, 3, 4].map(i => html`<i class=${i <= s.stripes ? 'on' : i <= p.stripes ? 'pred' : ''}/>`)}</div>
-      </div>
-      <div class="pct-row"><span class="num" style="font-size:46px">${p.pct}<span class="faint" style="font-size:24px">%</span></span>
-        <span class="small muted" style="text-align:right">Predicted level: ${p.stripes} stripe${p.stripes === 1 ? '' : 's'}<br/>Actual: ${s.stripes}</span></div>
-      <div style="margin-top:12px">${p.levers.map((l, i) => html`<div class="note t-hot"><span class="ic">${i + 1}</span><span><b>${l.label}.</b> ${l.text}</span></div>`)}</div>
-      <div class="tape" style="margin-top:12px">${p.pillars.map(x => html`<div class="trow"><span>${x.label}<span class="d">${Math.round(x.weight * 100)}% of the score</span></span><span class="v">${x.score == null ? '–' : Math.round(x.score * 100)}</span><${Bar} pct=${x.score || 0} ok=${(x.score || 0) >= 0.75}/></div>`)}</div>
-      <p class="tiny faint" style="margin-top:10px">Promotion is your coach's call. This blends mat time (~225h typical), your ratings of the 24 blue-belt checks (capped where the mat disagrees), results by partner level and consistency.</p>
-    </section>
-
-    <section class="sec">
-      <div class="sec-h"><span class="lbl">What the mat says</span><span class="lbl faint">Rated · On the mat</span></div>
-      ${p.areas.map(a => html`<a class="list-row" href=${'#/game/area/' + RUBRIC_AREA[a.area]} style="text-decoration:none">
-        <div class="main"><div class="t">${a.name}</div><div class="s">${a.evidence ? a.evidence.why : `${a.assessed}/3 checks rated`}</div></div>
-        <${Lv} n=${Math.round(a.rated * 4)}/>
-        ${a.evidence ? html`<span class=${'pill ' + (a.evidence.status === 'leak' ? 'hot' : a.evidence.status === 'shaky' ? 'warn' : 'good')} style="min-width:66px;text-align:center">${a.evidence.status}</span>`
-          : html`<span class="lbl faint" style="min-width:66px;text-align:center">Quiet</span>`}
-      </a>`)}
-    </section>
-
-    <section class="sec">
-      <div class="sec-h"><span class="lbl">Rounds by partner · 120 days</span><span class="lbl faint">Won–Even–Lost</span></div>
-      ${LEVELS.map(l => { const r = rolls[l.id]; const n = r.n || 1; return html`<div class="lvl-row">
-        <span class="lbl" style="color:var(--ink)">${l.label}</span>
-        <div class="stack" aria-label=${`${r.win} won, ${r.even} even, ${r.loss} lost`}>${r.n ? html`<i class="w" style=${{ width: r.win / n * 100 + '%' }}/><i class="e" style=${{ width: r.even / n * 100 + '%' }}/><i class="l" style=${{ width: r.loss / n * 100 + '%' }}/>` : ''}<span class="mark" style=${{ left: l.benchmark * 100 + '%' }} title="Blue-belt benchmark"/></div>
-        <span class="num" style="font-size:20px;text-align:right">${r.n ? `${r.win}–${r.even}–${r.loss}` : '–'}</span></div>`; })}
-      <p class="tiny faint" style="margin-top:8px">The white line marks a typical blue-belt-ready share of rounds won (even counts as a win against higher belts).</p>
-    </section>
-
-    <section class="sec">
-      <div class="sec-h"><span class="lbl">Submissions · 90 days</span></div>
-      <div class="grid2">
-        <div class="card"><div class="lbl hot">Caught you · ${taps.against}</div>${taps.caughtBy.slice(0, 5).map(([k, n]) => html`<div class="kv"><span>${subLabel(k)}</span><span>${n}</span></div>`)}${!taps.against ? html`<p class="small muted" style="margin-top:8px">Nothing logged.</p>` : ''}</div>
-        <div class="card"><div class="lbl good">You caught · ${taps.landed}</div>${taps.caught.slice(0, 5).map(([k, n]) => html`<div class="kv"><span>${subLabel(k)}</span><span>${n}</span></div>`)}${!taps.landed ? html`<p class="small muted" style="margin-top:8px">Nothing logged.</p>` : ''}</div>
-      </div>
-    </section>
-
-    <section class="sec">
-      <div class="sec-h"><span class="lbl">Sessions per week · 12 weeks</span><span class="lbl faint">Best streak ${bestStreak(sessions, target || 1)} wk</span></div>
-      <div class="vbars">${target ? html`<span class="target" style=${{ bottom: target / maxW * 100 + '%' }}/>` : ''}
-        ${weeks.map((w, i) => html`<i class=${i === weeks.length - 1 ? 'cur' : w.count >= (target || 1) ? 'hit' : ''} style=${{ height: w.count / maxW * 100 + '%' }} title=${`${fmtShort(w.week)}: ${w.count}`}/>`)}</div>
-      <div class="vlabels">${weeks.map((w, i) => html`<span>${i === 0 || w.week.slice(5, 7) !== addDays(w.week, -7).slice(5, 7) ? fmtShort(addDays(w.week, 6)).split(' ')[1] : ''}</span>`)}</div>
-      <div class="stats" style="margin-top:12px"><div><div class="num">${perWeek(sessions, 12, today).toFixed(1)}</div><div class="lbl">Per week</div></div>
-        <div><div class="num">${yearList.length}</div><div class="lbl">In ${year}</div></div>
-        <div><div class="num">${Math.round(yearList.reduce((a, x) => a + (x.minutes || 0), 0) / 60)}<span>h</span></div><div class="lbl">Logged ${year}</div></div></div>
-    </section>
-
-    ${inj.length ? html`<section class="sec"><div class="sec-h"><span class="lbl warn">Injury log</span></div>
-      ${inj.map(i => html`<div class="kv"><span>${i.text}</span><span class="faint">${fmtShort(i.date)}</span></div>`)}</section>` : ''}
-
-    <section class="sec">
-      <div class="sec-h"><span class="lbl">Camps</span><a class="more" href="#/camp">${view.camp() ? 'Current' : 'New camp'}</a></div>
-      ${camps.length ? camps.map(c => html`<a class="list-row" href="#/camp" onClick=${e => { if (c.status !== 'active') { e.preventDefault(); openSheet(CampReviewSheet, { id: c.id }); } }} style="text-decoration:none">
+  return html`
+    <${Panel} title="Camps" meta=${camps.length ? plural(camps.length, 'camp') : ''}>
+      ${camps.length ? camps.map(c => html`<a class="list-row" href="#/camp" onClick=${e => { if (c.status !== 'active') { e.preventDefault(); openSheet(CampReviewSheet, { id: c.id }); } }}>
         <div class="main"><div class="t">${c.title}</div><div class="s">${fmtShort(c.start)} – ${fmtShort(c.end)}</div></div>
-        <span class=${'pill ' + (c.status === 'active' ? 'hot' : c.review?.verdict === 'closed' ? 'good' : '')}>${c.status === 'active' ? 'Live' : c.review?.verdict || c.status}</span></a>`) : html`<p class="small muted">No camps yet. Start one on your #1 priority from Today.</p>`}
-    </section>
+        <span class=${'pill ' + (c.status === 'active' ? 'fill' : c.review?.verdict === 'closed' ? 'good' : '')}>${c.status === 'active' ? 'Live' : c.review?.verdict || c.status}</span></a>`)
+        : html`<p class="small muted">No camps yet. Start one on your #1 priority from Today.</p>`}
+      <a class="btn ghost sm block" style="margin-top:12px" href=${view.camp() ? '#/camp' : '#/camp/new'}>${view.camp() ? 'Open current camp' : 'Plan a camp'}</a>
+    </${Panel}>
 
-    <section class="sec">
-      <div class="sec-h"><span class="lbl">Competitions${record.length ? ` · ${record.filter(m => m.result === 'win').length}–${record.filter(m => m.result !== 'win').length}` : ''}</span><button class="more" onClick=${() => openSheet(CompSheet, {}, { full: true })}>Add</button></div>
+    <${Panel} title="Competitions" meta=${record.length ? `${record.filter(m => m.result === 'win').length}–${record.filter(m => m.result !== 'win').length} in matches` : ''}>
       ${comps.map(c => html`<button class="list-row" onClick=${() => openSheet(CompSheet, { id: c.id }, { full: true })}>
         <div class="main"><div class="t">${c.name}</div><div class="s">${fmtDay(c.date)}${c.division ? ' · ' + c.division : ''}</div></div>
-        ${c.date >= today ? html`<span class="pill hot">${daysBetween(today, c.date)}d</span>` : html`<span class="pill">${(c.matches || []).filter(m => m.result === 'win').length}–${(c.matches || []).filter(m => m.result !== 'win').length}</span>`}</button>`)}
+        ${c.date >= today ? html`<span class="pill fill">${daysBetween(today, c.date)}d</span>` : html`<span class="pill">${(c.matches || []).filter(m => m.result === 'win').length}–${(c.matches || []).filter(m => m.result !== 'win').length}</span>`}</button>`)}
       ${!comps.length && html`<p class="small muted">No competitions logged.</p>`}
-    </section>
+      <button class="btn ghost sm block" style="margin-top:12px" onClick=${() => openSheet(CompSheet, {}, { full: true })}>Add competition</button>
+    </${Panel}>
 
-    <section class="sec">
-      <a class="btn ghost block" href="#/report">Coach report</a>
-    </section>
-  </div>`;
+    <${Panel} title="Coach report" meta="Share or print">
+      <p class="small muted">A one-page summary of your training, blue belt path and what you're working on, ready to show your coach.</p>
+      <a class="btn sm block" style="margin-top:12px" href="#/report">Open report</a>
+    </${Panel}>`;
 }
 
 /* =========================================================

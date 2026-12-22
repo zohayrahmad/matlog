@@ -25,7 +25,7 @@ export function Tabs({ route, onDebrief }) {
   return html`<nav class="tabs" aria-label="Main">
     ${tab('today', 'Today', Icon.today())}
     ${tab('log', 'Log', Icon.log())}
-    <button class="go" onClick=${onDebrief} aria-label="Debrief a session">${Icon.plus()}Debrief</button>
+    <button class="go" onClick=${onDebrief} aria-label="Debrief a session">${Icon.plus()}</button>
     ${tab('game', 'Game', Icon.game())}
     ${tab('journey', 'Journey', Icon.journey())}
   </nav>`;

@@ -2,7 +2,7 @@
    App files: network first, so you always get the latest version when online,
    and the cached copy offline. Everything needed to run is precached on install.
    Your training data lives in localStorage and is never touched here. */
-const CACHE = 'matlog-3.1.0';
+const CACHE = 'matlog-3.2.0';
 const PRECACHE = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const PRECACHE = [
   './src/core/store.js',
   './src/main.js',
   './src/ui/app-state.js',
+  './src/ui/charts.js',
   './src/ui/debrief.js',
   './src/ui/drills.js',
   './src/ui/game.js',

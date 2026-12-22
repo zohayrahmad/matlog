@@ -8,6 +8,8 @@ import { CURRICULUM, CATEGORIES, CATEGORY_SHORT, STATE_LABELS, STATE_HINTS, TECH
 import { rate, undoRate, setMoveNotes, logStudy, updateStudy, startCamp } from '../core/ops.js';
 import { newCamp } from '../core/camps.js';
 import { fmtShort, todayISO } from '../core/dates.js';
+import { coreCoverage } from '../core/readiness.js';
+import { Ring } from './charts.js';
 
 const NODES = [
   { id: 'standing', label: 'Standing', areas: ['standup'], full: true, lane: 'Start' },
@@ -39,6 +41,7 @@ export function Game({ route }) {
   if (tab === 'area') return html`<${AreaScreen} id=${route[2]}/>`;
   return html`<div class="screen">
     <div class="title-row"><h1 class="disp">Your game</h1></div>
+    <${MovesHero}/>
     <div class="sec" style="margin-top:14px"><${Seg} value=${tab} onChange=${v => go(v === 'map' ? 'game' : 'game/' + v)} options=${[['map', 'Map'], ['moves', 'Moves'], ['study', 'Study']]}/></div>
     ${tab === 'map' && html`<${MapView}/>`}
     ${tab === 'moves' && html`<${Moves} open=${route[2]}/>`}
@@ -96,7 +99,7 @@ function AreaScreen({ id }) {
     <section class="sec"><div class="sec-h"><span class="lbl">Coaching points</span></div>
       ${a.cues.map((c, i) => html`<div class="note t-hot"><span class="ic">${i + 1}</span><span>${c}</span></div>`)}</section>
     <section class="sec"><div class="sec-h"><span class="lbl">Moves</span><a class="more" href="#/game/moves">Library</a></div>
-      ${a.moves.map(mid => html`<${MoveRow} id=${mid}/>`)}</section>
+      <div class="card mlist">${a.moves.map(mid => html`<${MoveRow} id=${mid} showCat/>`)}</div></section>
     <section class="sec"><div class="sec-h"><span class="lbl">Study</span></div>
       ${a.study.map(t => html`<${StudyRow} area=${id} t=${t} done=${logged.has(t.title)}/>`)}</section>
     ${p && html`<section class="sec"><div class="sec-h"><span class="lbl">Evidence</span></div>
@@ -108,32 +111,102 @@ function AreaScreen({ id }) {
 const allMoves = s => [...CURRICULUM, ...(s.customMoves || [])];
 const moveName = (s, id) => allMoves(s).find(m => m.id === id)?.name || id;
 
-function MoveRow({ id }) {
+function MoveRow({ id, showCore, showCat }) {
   const s = getState();
   const m = allMoves(s).find(x => x.id === id);
   if (!m) return null;
   const lv = s.moves[id]?.state || 0;
-  return html`<button class="list-row" onClick=${() => openMove(id)}>
-    <div class="main"><div class="t">${m.name}</div><div class="s">${CATEGORY_SHORT[m.cat] || m.cat}${TECH.get(id)?.core ? ' · core' : ''}</div></div>
-    <span class="tiny faint" style="min-width:60px;text-align:right">${STATE_LABELS[lv]}</span><${Lv} n=${lv} good=${lv >= 3}/>
+  return html`<button class="mrow" onClick=${() => openMove(id)}>
+    <span class="mrow-n">${m.name}${showCore && TECH.get(id)?.core ? html`<em>core</em>` : ''}${showCat ? html`<small>${CATEGORY_SHORT[m.cat] || m.cat}</small>` : ''}</span>
+    <span class=${'mrow-l l' + lv}>${LEVEL_NAMES[lv]}</span><${Lv} n=${lv} good=${lv >= 3}/>
   </button>`;
 }
 
+const LEVEL_NAMES = ['Not rated', 'Learning', 'Drilling', 'In rolls', 'Reliable'];
+const levelOf = (s, id) => s.moves[id]?.state || 0;
+const groupName = c => c.replace(' (closed/half/butterfly)', ': closed, half, butterfly').replace(' & ', ' and ');
+
+/** Five-step share bar: Reliable → Not rated, one hue light to dark, 2px gaps. */
+function LevelBar({ counts, total, tall }) {
+  return html`<div class=${'lvbar' + (tall ? ' tall' : '')} aria-hidden="true">${[4, 3, 2, 1].map(l => counts[l] ? html`<i class=${'l' + l} style=${{ flexGrow: counts[l] }}/>` : '')}
+    ${total - counts.slice(1).reduce((a, b) => a + b, 0) ? html`<i class="l0" style=${{ flexGrow: total - counts.slice(1).reduce((a, b) => a + b, 0) }}/>` : ''}</div>`;
+}
+const countLevels = (s, list) => list.reduce((c, m) => { c[levelOf(s, m.id)]++; return c; }, [0, 0, 0, 0, 0]);
+
+/* The numbers behind your game: blue-belt core progress and the whole library. */
+function MovesHero() {
+  const s = getState();
+  const all = allMoves(s);
+  const core = coreCoverage(s);
+  const counts = countLevels(s, all);
+  const known = all.length - counts[0];
+  return html`<section class="mv-hero" aria-label="Your moves">
+    <a class="mv-top" href="#/game/moves">
+      <${Ring} value=${core.score} size=${112} label=${`Blue-belt core ${Math.round(core.score * 100)}%`}>
+        <b>${Math.round(core.score * 100)}%</b><span>core</span>
+      </${Ring}>
+      <div class="mv-core">
+        <div class="lbl">Blue-belt core</div>
+        <div class="mv-big">${core.working}<span> / ${core.total}</span></div>
+        <div class="mv-sub">in rolls or reliable</div>
+        <div class="mv-mini"><span><b>${core.reliable}</b> reliable</span><span><b>${core.total - core.known}</b> not rated</span></div>
+      </div>
+    </a>
+    <div class="mv-stats">
+      <div><b>${known}</b><span>known</span></div>
+      <div><b>${counts[3] + counts[4]}</b><span>in rolls+</span></div>
+      <div><b>${counts[4]}</b><span>reliable</span></div>
+      <div><b>${all.length}</b><span>in library</span></div>
+    </div>
+    <${LevelBar} counts=${counts} total=${all.length} tall/>
+    <div class="mv-legend">${[4, 3, 2, 1, 0].map(l => html`<span><i class=${'l' + l}/>${LEVEL_NAMES[l]} <b>${counts[l]}</b></span>`)}</div>
+  </section>`;
+}
+
+let openGroups = new Set();
 function Moves({ open }) {
   const s = getState();
   const [q, setQ] = useState('');
-  const [cat, setCat] = useState('all');
+  const [scope, setScope] = useState('core');
+  const [stage, setStage] = useState('all');
+  const [, force] = useState(0);
   useEffect(() => { if (open) openMove(open); }, [open]);
-  const list = allMoves(s).filter(m => (cat === 'all' || (cat === 'rated' ? (s.moves[m.id]?.state || 0) > 0 : cat === 'core' ? TECH.get(m.id)?.core : m.cat === cat))
-    && (!q || `${m.name} ${(TECH.get(m.id)?.aliases || []).join(' ')}`.toLowerCase().includes(q.toLowerCase())));
-  const rated = allMoves(s).filter(m => (s.moves[m.id]?.state || 0) > 0).length;
+  const all = allMoves(s);
+  const inScope = all.filter(m => scope === 'all' || TECH.get(m.id)?.core || m.core);
+  const words = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  const list = inScope.filter(m => (stage === 'all' || levelOf(s, m.id) === Number(stage))
+    && (!words.length || words.every(w => `${m.name} ${m.cat} ${(TECH.get(m.id)?.aliases || []).join(' ')}`.toLowerCase().includes(w))));
+  const filtering = words.length || stage !== 'all';
+  const cats = [...new Set([...CATEGORIES, ...all.map(m => m.cat)])];
+  const stageCounts = countLevels(s, inScope);
+  const toggle = c => { openGroups.has(c) ? openGroups.delete(c) : openGroups.add(c); force(x => x + 1); };
+  const allOpen = cats.every(c => openGroups.has(c));
   return html`<section class="sec">
-    <input type="search" placeholder=${`Search ${allMoves(s).length} moves`} value=${q} onInput=${e => setQ(e.target.value)} aria-label="Search moves"/>
-    <div class="chips scroll" style="margin-top:10px">
-      ${[['all', 'All'], ['core', 'Blue-belt core'], ['rated', `Rated · ${rated}`], ...CATEGORIES.map(c => [c, CATEGORY_SHORT[c]])].map(([v, l]) => html`<${Chip} on=${cat === v} onClick=${() => setCat(v)}>${l}</${Chip}>`)}
+    <div class="mv-tools">
+      <${Seg} value=${scope} onChange=${setScope} options=${[['core', `Blue-belt core · ${all.filter(m => TECH.get(m.id)?.core).length}`], ['all', `All moves · ${all.length}`]]}/>
+      <input type="search" placeholder="Search moves, e.g. kimura, half guard" value=${q} onInput=${e => setQ(e.target.value)} aria-label="Search moves"/>
+      <div class="chips scroll">
+        ${[['all', 'Any level', inScope.length], ...[0, 1, 2, 3, 4].map(l => [String(l), LEVEL_NAMES[l], stageCounts[l]])].map(([v, l, n]) =>
+          html`<${Chip} on=${stage === v} onClick=${() => setStage(v)}>${l} <span class="n">${n}</span></${Chip}>`)}
+      </div>
     </div>
-    <div style="margin-top:6px">${list.slice(0, 160).map(m => html`<${MoveRow} id=${m.id}/>`)}</div>
-    ${!list.length && html`<div class="empty">No moves match.</div>`}
+    ${!filtering && html`<div class="mv-groups-h"><span class="lbl">${scope === 'core' ? 'Blue-belt core by position' : 'Library by position'}</span>
+      <button class="link" onClick=${() => { openGroups = allOpen ? new Set() : new Set(cats); force(x => x + 1); }}>${allOpen ? 'Collapse all' : 'Expand all'}</button></div>`}
+    ${cats.map(c => {
+      const moves = list.filter(m => m.cat === c);
+      if (!moves.length) return '';
+      const counts = countLevels(s, moves);
+      const isOpen = filtering || openGroups.has(c);
+      return html`<div class=${'mgroup' + (isOpen ? ' open' : '')}>
+        <button class="mgroup-h" onClick=${() => !filtering && toggle(c)} aria-expanded=${isOpen}>
+          <div class="mg-t"><span>${groupName(c)}</span><em>${counts[3] + counts[4]}/${moves.length} in rolls</em></div>
+          <${LevelBar} counts=${counts} total=${moves.length}/>
+          ${!filtering && html`<span class="mg-chev">${Icon.chev()}</span>`}
+        </button>
+        ${isOpen && html`<div class="mgroup-b">${moves.map(m => html`<${MoveRow} id=${m.id} showCore=${scope === 'all'}/>`)}</div>`}
+      </div>`;
+    })}
+    ${!list.length && html`<div class="empty"><div class="disp">No moves match</div><button class="link" onClick=${() => { setQ(''); setStage('all'); }}>Clear search and filters</button></div>`}
   </section>`;
 }
 
