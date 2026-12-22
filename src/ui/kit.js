@@ -12,10 +12,10 @@ export function TopBar({ onSettings }) {
   const s = getState();
   const beltName = { white: 'White', blue: 'Blue', purple: 'Purple', brown: 'Brown', black: 'Black' }[s.belt] || 'White';
   return html`<header class="top">
-    <a class="mark" href="#/" aria-label="Mat Log, Today">MAT<b>/</b>LOG</a>
+    <a class="mark" href="#/" aria-label="Mat Log, Today"><i/>Mat Log</a>
     <button class="beltchip" onClick=${onSettings} aria-label="Belt, schedule and settings">
       <${Belt} belt=${s.belt} stripes=${s.stripes}/> ${beltName}${s.stripes ? ` · ${s.stripes}` : ''}
-      <span class="gear">${Icon.gear()}</span>
+      <span class="gear">${s.profile?.name ? s.profile.name.trim()[0].toUpperCase() : Icon.gear()}</span>
     </button>
   </header>`;
 }

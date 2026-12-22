@@ -274,17 +274,17 @@ function CampPanel({ d, set, camp }) {
     <h2 class="q">${camp.title}</h2>
     <div class="lbl" style="margin-top:18px">Did the camp drill? · ${camp.drill.name}</div>
     <div class="grid2" style="margin-top:8px">
-      <button class=${'tile' + (c.drill ? ' on' : '')} style="min-height:64px" onClick=${() => setC({ drill: true })}><span class="disp" style="font-size:26px">Yes</span></button>
-      <button class=${'tile' + (c.drill === false ? ' on' : '')} style="min-height:64px" onClick=${() => setC({ drill: false })}><span class="disp" style="font-size:26px">Not today</span></button>
+      <button class=${'tile' + (c.drill ? ' on' : '')} style="min-height:64px" onClick=${() => setC({ drill: true })}><span class="disp h3">Yes</span></button>
+      <button class=${'tile' + (c.drill === false ? ' on' : '')} style="min-height:64px" onClick=${() => setC({ drill: false })}><span class="disp h3">Not today</span></button>
     </div>
     <div class="lbl" style="margin-top:18px">In live rounds</div>
     <div class="grid3" style="margin-top:8px">${[['none', 'Didn\'t come up'], ['tried', 'Tried it'], ['worked', 'It worked']].map(([v, l]) =>
-      html`<button class=${'tile' + (c.outcome === v ? ' on' : '')} style="min-height:72px" onClick=${() => setC({ outcome: v })}><span class="disp" style="font-size:21px">${l}</span></button>`)}</div>
+      html`<button class=${'tile' + (c.outcome === v ? ' on' : '')} style="min-height:72px" onClick=${() => setC({ outcome: v })}><span class="disp h3">${l}</span></button>`)}</div>
     ${pos && html`<div class="lbl" style="margin-top:18px">Positional rounds starting ${pos.start}</div>
       <div class="grid3" style="margin-top:8px">
-        <button class="btn volt" onClick=${() => addRep('win')}>${pos.win.split('/')[0]}</button>
+        <button class="btn tint-good" onClick=${() => addRep('win')}>${pos.win.split('/')[0]}</button>
         <button class="btn ghost" onClick=${() => addRep('even')}>Stalled</button>
-        <button class="btn" onClick=${() => addRep('loss')}>Lost it</button>
+        <button class="btn tint-bad" onClick=${() => addRep('loss')}>Lost it</button>
       </div>
       <div class="row between" style="margin-top:10px"><span class="small muted">${reps.length ? `${reps.filter(r => r.result === 'win').length} ${pos.win.toLowerCase()} of ${reps.length}` : 'Tap once per positional round'}</span>
         ${reps.length ? html`<button class="textbtn" onClick=${undoRep}>Undo</button>` : ''}</div>`}

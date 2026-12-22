@@ -36,7 +36,7 @@ export function Log({ route }) {
     <section class="sec">
       <div class="row between" style="margin-bottom:10px">
         <button class="textbtn" onClick=${() => setMonth(addMonths(month, -1))} aria-label="Previous month">${Icon.back()}</button>
-        <div class="center"><div class="disp" style="font-size:28px">${fmtMonth(month)}</div><div class="lbl">${monthCount} session${monthCount === 1 ? '' : 's'}</div></div>
+        <div class="center"><div class="disp h3">${fmtMonth(month)}</div><div class="lbl">${monthCount} session${monthCount === 1 ? '' : 's'}</div></div>
         <button class="textbtn" disabled=${addMonths(month, 1) > todayISO()} style=${addMonths(month, 1) > todayISO() ? 'opacity:.3' : ''} onClick=${() => setMonth(addMonths(month, 1))} aria-label="Next month"><span style="display:inline-block;transform:scaleX(-1)">${Icon.back()}</span></button>
       </div>
       <div class="cal">

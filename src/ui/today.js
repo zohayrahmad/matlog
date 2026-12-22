@@ -4,7 +4,7 @@ import { getState, view, openSheet, go, commit } from './app-state.js';
 import { Bar, SheetBody, CloseX, plural } from './kit.js';
 import { upcoming, debriefDue, weekPlan, scheduleOf, usualDays } from '../core/schedule.js';
 import { counted, weekStreak, weekCount } from '../core/stats.js';
-import { weekStart, todayISO, fmtShort, fmtDay, DAY_SHORT, daysBetween } from '../core/dates.js';
+import { weekStart, todayISO, fmtShort, fmtDay, DAY_SHORT, daysBetween, clock } from '../core/dates.js';
 import { newCamp, campEnded } from '../core/camps.js';
 import { startCamp } from '../core/ops.js';
 import { AREA } from '../core/areas.js';
@@ -33,12 +33,15 @@ export function Today() {
   const top = camp ? { title: camp.title, headline: a.priorities.find(p => p.id === camp.area)?.headline || `Day ${cp.day} of ${cp.days}. Stay on it.`, area: AREA[camp.area], evidence: a.priorities.find(p => p.id === camp.area)?.evidence || [] } : a.priorities[0];
   const [lead, em] = top ? split(top.title) : [null, null];
 
+  const hour = new Date(clock.now()).getHours();
+  const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  const first = (s.profile?.name || '').trim().split(' ')[0];
   return html`<div class="screen">
+    <div class="greet"><div class="d">${fmtDay(today)}</div><h1>${hello}${first ? `, ${first}` : ''}</h1></div>
     <div class="ticker" aria-label="Status">
-      ${camp && html`<span class="live">Camp · ${camp.title}</span><span>Day <b>${cp.day}</b>/${cp.days}</span>`}
-      <span>Week <b>${thisWeek}</b>${target ? `/${target}` : ''}</span>
-      <span>Streak <b>${streak}</b> wk</span>
-      <span>${fmtDay(today)}</span>
+      ${camp && html`<span class="live">${camp.title} · day ${cp.day} of ${cp.days}</span>`}
+      <span>This week <b>${thisWeek}${target ? `/${target}` : ''}</b></span>
+      <span>Streak <b>${streak} wk</b></span>
     </div>
 
     ${camp && campEnded(camp, today) && html`<button class="banner" onClick=${() => go('camp')}>
@@ -47,28 +50,45 @@ export function Today() {
       <div><div class="t">${due.time} class · finished</div><div class="disp">Debrief it</div></div>${Icon.plus()}</button>`}
 
     ${top ? html`<section class="event">
-      <div class="lbl hot">${camp ? 'Camp focus' : 'Main event · your #1 priority'}</div>
+      <div class="lbl hot">${camp ? 'Camp focus' : 'Your #1 priority'}</div>
       <h1 class="disp">${lead && html`${lead} `}<em>${em}</em></h1>
       <p>${emphasise(top.headline)}</p>
-      <button class="why" onClick=${() => openSheet(WhySheet, { priority: top })}><span>Why this? ${plural(top.evidence.length, 'data point')}</span> →</button>
+      <${Metrics} p=${top}/>
+      <div class="event-actions">
+        <button class="why" onClick=${() => openSheet(WhySheet, { priority: top })}>Why this?</button>
+        ${!camp && a.priorities[0] && html`<button class="btn sm" onClick=${() => { const c = newCamp(s, a.priorities[0].id); commit(startCamp(s, c), `${c.title} camp started. 14 days.`); }}>Start 2-week camp</button>`}
+      </div>
     </section>` : html`<section class="event">
-      <div class="lbl hot">Main event</div>
+      <div class="lbl hot">Today</div>
       <h1 class="disp">Keep <em>logging</em></h1>
       <p>Nothing stands out yet. Debrief a few more sessions and the coach will find your biggest lever.</p>
     </section>`}
 
     <${NextSession}/>
 
-    ${camp ? html`<section class="sec"><${CampTape} p=${cp}/></section>` : top && html`<section class="sec"><${CampOffer} priority=${a.priorities[0]}/></section>`}
+    ${camp && html`<section class="sec"><div class="sec-h"><span class="lbl">Camp</span><a class="more" href="#/camp">Open</a></div><${CampTape} p=${cp} compact/></section>`}
 
     <section class="sec">
-      <div class="sec-h"><span class="lbl">This week${target ? ` · target ${target}` : ''}</span><a class="more" href="#/log">Log</a></div>
+      <div class="sec-h"><span class="lbl">This week</span><span class="lbl faint">${thisWeek}${target ? ` of ${target}` : ''} sessions</span></div>
       <${Week}/>
     </section>
 
     <${CoachNotes} a=${a}/>
     <${StudyNext} area=${top?.area}/>
   </div>`;
+}
+
+/* Three quick numbers under the headline. */
+function Metrics({ p }) {
+  const taps = (p.evidence || []).filter(e => e.kind === 'tap').length;
+  const flags = (p.evidence || []).filter(e => e.kind === 'flag').length;
+  const inj = (p.evidence || []).find(e => e.kind === 'injury');
+  const items = [];
+  if (taps) items.push(['bad', taps, taps === 1 ? 'tap on you' : 'taps on you']);
+  if (flags) items.push(['', flags, 'flagged']);
+  if (inj) items.push(['warn', `${inj.part} ×${inj.count}`, 'injury watch']);
+  if (!items.length) return null;
+  return html`<div class="metrics">${items.slice(0, 3).map(([t, v, l]) => html`<div class=${'metric ' + t}><b>${v}</b><span>${l}</span></div>`)}</div>`;
 }
 
 /* Bold the numbers in a coach sentence. */
@@ -89,11 +109,11 @@ function NextSession() {
     <div class="inv-top">
       <div>
         <div class="lbl">${next ? 'Next session' : 'Your brief'}</div>
-        <div class="time" style=${next ? '' : 'font-size:44px'}>${next ? next.time : 'Before class'}</div>
+        <div class=${'time' + (next ? '' : ' sm')}>${next ? next.time : 'Before class'}</div>
       </div>
       <div class="when">${next ? html`${when}<br/>${s.profile?.gym || 'Class'}` : ''}</div>
     </div>
-    ${b.items.map(it => html`<div class="brief-row"><div class="k">${it.kind}</div><div><div class="x">${it.text}</div><div class="y">${it.sub}</div></div></div>`)}
+    ${b.items.map(it => html`<div class="brief-row"><div class="k" aria-hidden="true"/><div><span class="tagk">${it.kind}</span><div class="x">${it.text}</div><div class="y">${it.sub}</div></div></div>`)}
     ${c && html`<div class="caution">⚠ ${c.text} (${fmtShort(c.date)}). Tell partners before rolling and skip positions that load it.</div>`}
     <div class="inv-actions">
       <button class="btn sm ghost" onClick=${() => openDrills()}>${Icon.play()} Drill timer</button>
@@ -109,7 +129,7 @@ export function Week() {
   return html`<div class="days">${plan.map((d, i) => {
     const cls = ['day', d.done ? 'done' : d.planned && !(d.date < todayISO()) ? 'plan' : d.planned ? 'missed' : '', d.today ? 'today' : ''].join(' ');
     return html`<button class=${cls} onClick=${() => go('log/' + d.date)} aria-label=${`${DAY_SHORT[i]}: ${d.done ? d.done + ' session' : d.planned ? 'planned' : 'rest'}`}>
-      ${DAY_SHORT[i].slice(0, 1)}<b>${d.done ? (d.done > 1 ? d.done : '✓') : d.planned ? '·' : ''}</b></button>`;
+      ${DAY_SHORT[i].slice(0, 1)}<b>${d.done ? (d.done > 1 ? d.done : '✓') : ''}</b></button>`;
   })}</div>`;
 }
 
@@ -117,7 +137,7 @@ export function CampTape({ p, compact }) {
   const ticks = Array.from({ length: p.days }, (_, i) => i + 1 < p.day ? 'd' : i + 1 === p.day ? 't' : '');
   return html`<div class="tape">
     <a class="tape-h" href="#/camp" style="text-decoration:none">
-      <span class="lbl">Tale of the tape · ${p.camp.title}</span>
+      <span class="lbl">${p.camp.title}</span>
       <span class="num">${p.day}<span>/${p.days}</span></span>
     </a>
     <div class="ticks" style=${{ gridTemplateColumns: `repeat(${Math.min(p.days, 21)}, 1fr)` }}>${ticks.slice(0, 21).map(t => html`<i class=${t}/>`)}</div>
@@ -130,26 +150,6 @@ export function CampTape({ p, compact }) {
   </div>`;
 }
 
-function CampOffer({ priority }) {
-  if (!priority) return null;
-  const s = getState();
-  const start = () => {
-    const camp = newCamp(s, priority.id);
-    commit(startCamp(s, camp), `${camp.title} camp started. 14 days.`);
-  };
-  return html`<div class="tape">
-    <div class="tape-h"><span class="lbl">Two-week camp</span><span class="lbl hot">Suggested</span></div>
-    <div style="padding:14px">
-      <div class="disp" style="font-size:34px">${priority.title}</div>
-      <p class="muted small" style="margin-top:6px">14 days. A camp drill, positional reps, two instructionals and a target for fewer taps. Everything is measured from your debriefs.</p>
-      <div class="row" style="margin-top:14px">
-        <button class="btn sm" onClick=${start}>Start camp</button>
-        <button class="textbtn" onClick=${() => go('camp/new')}>Choose another</button>
-      </div>
-    </div>
-  </div>`;
-}
-
 function CoachNotes({ a }) {
   const notes = [];
   for (const i of a.injuries.slice(0, 1)) notes.push({ tone: 'warn', ic: '!', text: html`<b>${i.part} flagged ${i.list.length}×</b> since ${fmtShort(i.list.at(-1).date)}. Tell partners, ease off what loads it, and see a physio if it keeps coming back.` });
@@ -158,7 +158,7 @@ function CoachNotes({ a }) {
   if (!notes.length) return null;
   return html`<section class="sec">
     <div class="sec-h"><span class="lbl">Coach notes</span><a class="more" href="#/journey">Journey</a></div>
-    ${notes.map(n => html`<div class=${'note t-' + n.tone}><span class="ic">${n.ic}</span><span>${n.text}${n.moveId ? html` <a class="link" href=${'#/game/moves/' + n.moveId} style="padding:0;font-size:12.5px">Re-rate</a>` : ''}</span></div>`)}
+    <div class="notes">${notes.map(n => html`<div class=${'note t-' + n.tone}><span class="ic">${n.ic}</span><span>${n.text}${n.moveId ? html` <a class="link" href=${'#/game/moves/' + n.moveId} style="padding:0">Re-rate</a>` : ''}</span></div>`)}</div>
   </section>`;
 }
 

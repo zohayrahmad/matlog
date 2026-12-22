@@ -89,7 +89,7 @@ function AreaScreen({ id }) {
     <div class="sec" style="margin-top:8px"><${Back} to="game" label="Game"/></div>
     <section class="event" style="padding-top:8px">
       <div class=${'lbl ' + (st?.status === 'leak' ? 'hot' : st?.status === 'working' ? 'good' : st ? 'warn' : '')}>${a.group} · ${st ? st.status : 'no signal yet'}</div>
-      <h1 class="disp" style="font-size:60px">${words.slice(0, -1).join(' ')} <em>${words.at(-1)}</em></h1>
+      <h1 class="disp h1">${words.slice(0, -1).join(' ')} <em>${words.at(-1)}</em></h1>
       <p>${p ? p.headline : st?.line || 'Nothing in your recent sessions points here. Rate the moves below so the coach can see your baseline.'}</p>
     </section>
     ${!camp && html`<div class="sec" style="margin-top:14px"><button class="btn block" onClick=${start}>Start a 2-week camp on this</button></div>`}
@@ -156,7 +156,7 @@ function MoveSheet({ id }) {
   return html`<${SheetBody}>
     <${CloseX}/>
     <div class="lbl">${CATEGORY_SHORT[m?.cat] || m?.cat}${tech?.core ? ' · blue-belt core' : ''}</div>
-    <h2 class="disp" style="font-size:40px;padding-right:40px">${m?.name}</h2>
+    <h2 class="disp h2" style="padding-right:40px">${m?.name}</h2>
     ${tech?.cue && html`<p class="sub">${tech.cue}</p>`}
     <div class="lbl" style="margin-top:18px">Where is it at?</div>
     <div style="margin-top:8px">${STATE_LABELS.map((l, i) => html`<button class="list-row" onClick=${() => setLevel(i)} aria-pressed=${move.state === i} style=${move.state === i ? 'background:var(--hot-soft);padding-left:10px;border-left:3px solid var(--hot)' : ''}>

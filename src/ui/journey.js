@@ -125,11 +125,11 @@ export function Camp({ route }) {
     <div class="sec" style="margin-top:8px"><${Back} to="" label="Today"/></div>
     <section class="event" style="padding-top:6px">
       <div class="lbl hot">Camp · day ${p.day} of ${p.days} · ends ${fmtDay(camp.end)}</div>
-      <h1 class="disp" style="font-size:64px">${camp.title.split(' ').slice(0, -1).join(' ')} <em>${camp.title.split(' ').at(-1)}</em></h1>
+      <h1 class="disp h1">${camp.title.split(' ').slice(0, -1).join(' ')} <em>${camp.title.split(' ').at(-1)}</em></h1>
     </section>
     <section class="sec"><${CampTape} p=${p}/></section>
     <section class="sec"><div class="sec-h"><span class="lbl">Camp drill</span></div>
-      <div class="card"><div class="disp" style="font-size:30px">${camp.drill.name}</div><p class="muted small" style="margin-top:6px">${camp.drill.dose}. Before class, ask a partner for two minutes.</p>
+      <div class="card"><div class="disp h3">${camp.drill.name}</div><p class="muted small" style="margin-top:6px">${camp.drill.dose}. Before class, ask a partner for two minutes.</p>
         <button class="btn sm" style="margin-top:12px" onClick=${() => openDrills()}>${Icon.play()} Start timer</button></div></section>
     <section class="sec"><div class="sec-h"><span class="lbl">Coaching points</span></div>
       ${a.cues.map((c, i) => html`<div class="note t-hot"><span class="ic">${i + 1}</span><span>${c}</span></div>`)}</section>
@@ -162,15 +162,15 @@ function CampBuilder() {
   };
   return html`<div class="screen">
     <div class="sec" style="margin-top:8px"><${Back} to="" label="Today"/></div>
-    <section class="event" style="padding-top:6px"><div class="lbl hot">New camp</div><h1 class="disp" style="font-size:64px">Pick <em>one thing</em></h1>
+    <section class="event" style="padding-top:6px"><div class="lbl hot">New camp</div><h1 class="disp h1">Pick <em>one thing</em></h1>
       <p>A camp is a short block on a single theme. The coach measures it from your debriefs, so all you do is train and log.</p></section>
     <section class="sec"><div class="lbl">Suggested by the coach</div>
-      <div class="tiles" style="margin-top:8px">${options.map(o => html`<button class=${'tile' + (pick === o.id ? ' on' : '')} onClick=${() => setPick(o.id)}><span class="disp" style="font-size:28px">${o.title}</span><span class="h">${o.headline}</span></button>`)}</div>
+      <div class="tiles" style="margin-top:8px">${options.map(o => html`<button class=${'tile' + (pick === o.id ? ' on' : '')} onClick=${() => setPick(o.id)}><span class="disp h3">${o.title}</span><span class="h">${o.headline}</span></button>`)}</div>
       ${focus.length ? html`<div class="lbl" style="margin-top:18px">Your focus list</div>
-        <div class="tiles" style="margin-top:8px">${focus.map(({ f, area }) => html`<button class=${'tile' + (pick === area ? ' on' : '')} style="min-height:70px" onClick=${() => setPick(area)}><span class="disp" style="font-size:24px">${f.theme}</span><span class="h">${f.success || AREA[area].label}</span></button>`)}</div>` : ''}
+        <div class="tiles" style="margin-top:8px">${focus.map(({ f, area }) => html`<button class=${'tile' + (pick === area ? ' on' : '')} style="min-height:70px" onClick=${() => setPick(area)}><span class="disp h3">${f.theme}</span><span class="h">${f.success || AREA[area].label}</span></button>`)}</div>` : ''}
       <div class="lbl" style="margin-top:18px">Or choose any area</div>
       <div class="chips" style="margin-top:8px">${AREAS.filter(x => !x.umbrella).map(x => html`<${Chip} on=${pick === x.id} onClick=${() => setPick(x.id)}>${x.label}</${Chip}>`)}</div>
-      ${comp ? html`<div class="field"><div class="lbl">Comp prep</div><button class=${'tile' + (forComp ? ' on' : '')} onClick=${() => setForComp(!forComp)}><span class="disp" style="font-size:24px">Build towards ${comp.name}</span><span class="h">Ends ${fmtDay(comp.date)}</span></button></div>` : ''}
+      ${comp ? html`<div class="field"><div class="lbl">Comp prep</div><button class=${'tile' + (forComp ? ' on' : '')} onClick=${() => setForComp(!forComp)}><span class="disp h3">Build towards ${comp.name}</span><span class="h">Ends ${fmtDay(comp.date)}</span></button></div>` : ''}
       ${!forComp && html`<div class="field"><div class="lbl">Length</div><${Seg} value=${days} onChange=${setDays} options=${[[7, '1 week'], [14, '2 weeks'], [21, '3 weeks']]}/></div>`}
       <button class="btn block" style="margin-top:22px" onClick=${start}>Start ${AREA[pick]?.camp || AREA[pick]?.label} camp</button>
     </section>
@@ -189,7 +189,7 @@ function CampReviewScreen({ camp }) {
   };
   return html`<div class="screen">
     <section class="event"><div class="lbl hot">Camp review · ${camp.title}</div>
-      <h1 class="disp" style="font-size:64px">${r.verdict === 'closed' ? html`Leak <em>closed</em>` : r.verdict === 'closing' ? html`Getting <em>better</em>` : html`Still <em>open</em>`}</h1>
+      <h1 class="disp h1">${r.verdict === 'closed' ? html`Leak <em>closed</em>` : r.verdict === 'closing' ? html`Getting <em>better</em>` : html`Still <em>open</em>`}</h1>
       <p>${r.headline} ${r.done} of ${r.objectives.length} objectives met.</p></section>
     <section class="sec"><${CampTape} p=${r}/></section>
     <section class="sec">${r.lines.map(l => html`<div class="note"><span class="ic">·</span><span>${l}</span></div>`)}</section>
@@ -244,7 +244,7 @@ function CompSheet({ id }) {
         <div class="lbl" style="margin-top:22px">Matches</div>
         ${(c.matches || []).map((x, i) => html`<div class="kv"><span>${x.result === 'win' ? 'Won' : 'Lost'} · ${x.method === 'sub' ? 'by ' + subLabel(x.sub) : x.method}${x.score ? ' · ' + x.score : ''}</span><button class="textbtn" onClick=${() => { const n = deleteMatch(getState(), c.id, i); if (commit(n, 'Match removed')) setC(n.comps.find(y => y.id === c.id)); }}>Remove</button></div>`)}
         ${m ? html`<div class="card" style="margin-top:10px">
-            <div class="grid2"><button class=${'tile' + (m.result === 'win' ? ' on' : '')} style="min-height:56px" onClick=${() => setM({ ...m, result: 'win' })}><span class="disp" style="font-size:24px">Won</span></button><button class=${'tile' + (m.result === 'loss' ? ' on' : '')} style="min-height:56px" onClick=${() => setM({ ...m, result: 'loss' })}><span class="disp" style="font-size:24px">Lost</span></button></div>
+            <div class="grid2"><button class=${'tile' + (m.result === 'win' ? ' on' : '')} style="min-height:56px" onClick=${() => setM({ ...m, result: 'win' })}><span class="disp h3">Won</span></button><button class=${'tile' + (m.result === 'loss' ? ' on' : '')} style="min-height:56px" onClick=${() => setM({ ...m, result: 'loss' })}><span class="disp h3">Lost</span></button></div>
             <div class="chips" style="margin-top:10px">${[['sub', 'Submission'], ['points', 'Points'], ['decision', 'Decision']].map(([v, l]) => html`<${Chip} on=${m.method === v} onClick=${() => setM({ ...m, method: v })}>${l}</${Chip}>`)}</div>
             ${m.method === 'sub' ? html`<div class="chips" style="margin-top:10px">${COMMON_SUBS.map(x => html`<${Chip} on=${m.sub === x.id} onClick=${() => setM({ ...m, sub: x.id })}>${x.label}</${Chip}>`)}</div>` : html`<input type="text" style="margin-top:10px" placeholder="Score, e.g. 4-2" value=${m.score || ''} onInput=${e => setM({ ...m, score: e.target.value })}/>`}
             <input type="text" style="margin-top:10px" placeholder="One lesson" value=${m.notes || ''} onInput=${e => setM({ ...m, notes: e.target.value })}/>
@@ -286,7 +286,7 @@ export function Report() {
     <div class="sec no-print row"><button class="btn sm" onClick=${share}>Share</button><button class="btn sm ghost" onClick=${() => print()}>Print / PDF</button></div>
     <section class="sec"><div class="report">
       <div class="lbl hot">${fmtMonth(todayISO())}</div>
-      <div class="disp" style="font-size:40px;margin-top:4px">${s.profile?.name || 'Training report'}</div>
+      <div class="disp h2" style="margin-top:4px">${s.profile?.name || 'Training report'}</div>
       <p class="muted">${[s.profile?.gym, `${s.belt} belt${s.stripes ? ` · ${s.stripes} stripe${s.stripes > 1 ? 's' : ''}` : ''}`].filter(Boolean).join(' · ')}</p>
       <h3>Training</h3><p>${sessions.length} sessions since ${fmtMonth(sessions.at(-1)?.date || todayISO())}, about ${Math.round(p.hours)} hours and ${p.rounds} live rounds. ${p.perWeek.toFixed(1)} sessions a week over the last 12 weeks.</p>
       <h3>Blue belt path</h3><p>${p.pct}% · ${p.stage}. ${p.levers.map(l => l.text).join(' ')}</p>

@@ -2,7 +2,7 @@
    App files: network first, so you always get the latest version when online,
    and the cached copy offline. Everything needed to run is precached on install.
    Your training data lives in localStorage and is never touched here. */
-const CACHE = 'matlog-3.0.0';
+const CACHE = 'matlog-3.1.0';
 const PRECACHE = [
   './',
   './index.html',
@@ -31,14 +31,7 @@ const PRECACHE = [
   './src/ui/settings.js',
   './src/ui/today.js',
   './src/vendor/preact-htm.js',
-  './fonts/barlow-condensed-latin-600-normal.woff2',
-  './fonts/barlow-condensed-latin-700-normal.woff2',
-  './fonts/barlow-latin-400-normal.woff2',
-  './fonts/barlow-latin-500-normal.woff2',
-  './fonts/barlow-latin-600-normal.woff2',
-  './fonts/barlow-latin-700-normal.woff2',
-  './fonts/big-shoulders-display-latin-800-normal.woff2',
-  './fonts/big-shoulders-display-latin-900-normal.woff2',
+  './fonts/inter-latin-wght-normal.woff2',
   './icons/icon.svg',
   './icons/apple-touch-icon.png',
   './icons/icon-192.png',
