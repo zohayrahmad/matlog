@@ -348,12 +348,12 @@ nav.tabs .go svg { width: 22px; height: 22px; stroke: var(--hot-ink); stroke-wid
 @keyframes up { from { transform: translate(-50%, 100%); } to { transform: translate(-50%, 0); } }
 .sheet-grip { height: 26px; display: grid; place-items: center; touch-action: none; flex-shrink: 0; }
 .sheet-grip::after { content: ''; width: 44px; height: 4px; background: var(--line2); }
-.sheet-body { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 var(--pad) 24px; flex: 1; overscroll-behavior: contain; }
+.sheet-body { position: relative; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 var(--pad) 24px; flex: 1; overscroll-behavior: contain; }
 .sheet-foot { flex-shrink: 0; padding: 12px var(--pad) calc(12px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); display: flex; gap: 10px; align-items: center; }
 .sheet-foot .btn { flex: 1; }
 .sheet h2.disp { font-size: 44px; margin-top: 4px; padding-right: 44px; }
 .sheet .sub { color: var(--ink2); font-size: 15px; margin-top: 6px; }
-.x-btn { position: absolute; right: 10px; top: 30px; width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink2); }
+.x-btn { position: absolute; right: 8px; top: 0; z-index: 2; width: 44px; height: 44px; display: grid; place-items: center; color: var(--ink2); }
 
 /* ---------- debrief ---------- */
 .steps { display: flex; gap: 4px; margin: 4px 0 2px; }
@@ -390,7 +390,7 @@ nav.tabs .go svg { width: 22px; height: 22px; stroke: var(--hot-ink); stroke-wid
 .card { border: 1px solid var(--line); background: var(--s1); padding: 16px; }
 .empty { padding: 34px 0; text-align: center; color: var(--ink2); }
 .empty .disp { font-size: 40px; color: var(--ink); margin-bottom: 8px; }
-.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); z-index: 200; background: var(--ink); color: var(--bg); padding: 0 6px 0 18px; min-height: 50px; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; animation: rise .25s var(--ease); max-width: calc(100% - 32px); }
+.toast { position: fixed; left: 0; right: 0; margin: 0 auto; width: fit-content; bottom: calc(var(--nav-h) + 16px + env(safe-area-inset-bottom)); z-index: 200; background: var(--ink); color: var(--bg); padding: 0 6px 0 18px; min-height: 50px; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; animation: rise .25s var(--ease); max-width: calc(100% - 32px); }
 .toast button { font-family: var(--label); font-weight: 700; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--hot); min-height: 44px; padding: 0 12px; }
 .timer { font-family: var(--display); font-weight: 900; font-size: 96px; line-height: 1; text-align: center; font-variant-numeric: tabular-nums; margin: 10px 0; }
 hr.rule { border: 0; border-top: 1px solid var(--line); margin: 22px 0; }

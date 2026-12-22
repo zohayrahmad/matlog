@@ -76,8 +76,9 @@ export function campProgress(state, camp, today = todayISO()) {
         const reps = sessions.flatMap(s => (s.positional || []).filter(p => p.pos === o.position));
         const wins = reps.filter(p => p.result === 'win').length;
         const label = POSITION[o.position]?.win || 'Won';
-        return { ...o, label: `${POSITION[o.position]?.label || 'Positional'} reps`, value: reps.length, wins,
-          show: `${wins}/${reps.length}`, detail: `${label} ${wins} of ${reps.length}. Target: ${o.target} reps.`,
+        return { ...o, label: 'Positional reps', value: reps.length, wins,
+          show: reps.length ? `${wins}/${reps.length}` : '0',
+          detail: reps.length ? `From ${POSITION[o.position]?.label.toLowerCase()}: ${label.toLowerCase()} ${wins} of ${reps.length}. Target ${o.target} reps.` : `Start rounds from ${POSITION[o.position]?.label.toLowerCase()}. Target ${o.target} reps.`,
           pct: Math.min(1, reps.length / o.target), done: reps.length >= o.target };
       }
       case 'drill': {

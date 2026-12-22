@@ -72,6 +72,12 @@ export function analyse(state, today = todayISO()) {
     }
   });
 
+  // Submissions you land are evidence that finishing works.
+  for (const t of (state.taps || [])) {
+    if (t.dir !== 'out' || !t.date || t.date > today || daysBetween(t.date, today) > TAP_DAYS) continue;
+    add('finishing', -0.6 * decay(daysBetween(t.date, today), 30), null);
+  }
+
   // 4. Competition losses by submission.
   for (const c of state.comps || []) {
     if (!c.date || c.date > today || daysBetween(c.date, today) > 365) continue;
@@ -105,7 +111,7 @@ export function analyse(state, today = todayISO()) {
     priorities: described.slice(0, 4),
     ranked: described,
     strengths: strengths(state, sessions, today),
-    contradictions: contradictions(state, ranked, window, today),
+    contradictions: contradictions(state, ranked, window, today, flags),
     injuries: hurt,
     window: window.length,
     sessions,
@@ -182,14 +188,14 @@ function strengths(state, sessions, today) {
 }
 
 /* Where self-ratings disagree with what happens on the mat. */
-function contradictions(state, ranked, window, today) {
+function contradictions(state, ranked, window, today, flags = {}) {
   const out = [];
   const landed = (state.taps || []).filter(t => t.dir === 'out' && t.date && daysBetween(t.date, today) <= 30).length;
+  if ((flags.finishing || 0) >= 3 && landed >= 5) {
+    out.push({ area: AREA.finishing, kind: 'reframe', text: `You flagged finishing in ${flags.finishing} of your last ${window.length} sessions, yet you landed ${landed} submissions in 30 days. Your finishing works. Ask who it works on, and hunt finishes against similar-level partners.` });
+  }
   for (const p of ranked) {
-    if (p.area.id === 'finishing' && p.flags >= 3 && landed >= 5) {
-      out.push({ area: p.area, kind: 'reframe', text: `You flagged finishing in ${p.flags} of your last ${window.length} sessions, yet you landed ${landed} submissions in 30 days. Your finishing works. Ask who it works on, and hunt finishes against similar-level partners.` });
-      continue;
-    }
+    if (p.area.id === 'finishing') continue;
     const taps = p.evidence.filter(e => e.kind === 'tap');
     let candidates, reason;
     if (taps.length >= 2) {

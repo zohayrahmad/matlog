@@ -5,7 +5,7 @@ import { Bar, SheetBody, CloseX, plural } from './kit.js';
 import { upcoming, debriefDue, weekPlan, scheduleOf, usualDays } from '../core/schedule.js';
 import { counted, weekStreak, weekCount } from '../core/stats.js';
 import { weekStart, todayISO, fmtShort, fmtDay, DAY_SHORT, daysBetween } from '../core/dates.js';
-import { newCamp } from '../core/camps.js';
+import { newCamp, campEnded } from '../core/camps.js';
 import { startCamp } from '../core/ops.js';
 import { AREA } from '../core/areas.js';
 import { openDebrief } from './debrief.js';
@@ -41,6 +41,8 @@ export function Today() {
       <span>${fmtDay(today)}</span>
     </div>
 
+    ${camp && campEnded(camp, today) && html`<button class="banner" onClick=${() => go('camp')}>
+      <div><div class="t">${camp.title} · finished ${fmtShort(camp.end)}</div><div class="disp">See the verdict</div></div>${Icon.plus()}</button>`}
     ${due && html`<button class="banner" onClick=${() => openDebrief({ slot: due })}>
       <div><div class="t">${due.time} class · finished</div><div class="disp">Debrief it</div></div>${Icon.plus()}</button>`}
 
