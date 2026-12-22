@@ -6,6 +6,20 @@
    ========================================================= */
 import { inferTags, TAG_RULES, bodyParts, bodySide } from './areas.js';
 import { normalizeSub, subLabel } from './stats.js';
+import { COMMON_SUBS } from './catalogue.js';
+
+const SUB_ORDER = ['armtri', 'darce', 'rnc', 'heelhook', 'kneebar', 'ankle', 'armbar', 'triangle', 'guillotine', 'kimura', 'americana'];
+/** Every submission named in a clause ("a triangle and a kimura"), longest names first. */
+function subsIn(clause) {
+  let rest = clause;
+  const out = [];
+  for (const id of SUB_ORDER) {
+    const re = new RegExp(COMMON_SUBS.find(c => c.id === id).re.source, 'gi');
+    const m = rest.match(re);
+    if (m) { out.push(id); rest = rest.replace(re, ' '); }
+  }
+  return out;
+}
 import { CURRICULUM } from './catalogue.js';
 
 const NUM = { one: 1, a: 1, an: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, once: 1, twice: 2, thrice: 3, couple: 2 };
@@ -93,13 +107,13 @@ export function parseSessionText(text) {
   let covered = '';
   for (const c of splitClauses(t)) {
     const tags = inferTags(c);
-    const sub = normalizeSub(c);
-    const subMention = sub !== 'other';
+    const subs = subsIn(c);
+    const subMention = subs.length > 0;
     const gotCaught = /got (caught|tapped|subbed|submitted|heel ?hooked|choked|armbarred)|caught (by|in|with)|caught me|tapped me|submitted me|tapped (to|from|out to)|got me|subbed me|tapped by/.test(c) && !/\bi (caught|tapped|got)\b/.test(c);
     const iCaught = /\bi (caught|tapped|hit|got|finished|submitted|landed|subbed)\b|\b(caught|tapped|finished|submitted|subbed) (him|her|them|someone|a guy|people|my partner|a few)|\blanded\b|\bhit (a|an|my|the|two|three)\b|\bfinished (a|an|with|two)\b/.test(c);
     if (subMention && (gotCaught || iCaught)) {
       const map = gotCaught ? tapsIn : tapsOut;
-      map[sub] = (map[sub] || 0) + countIn(c);
+      for (const sub of subs) map[sub] = (map[sub] || 0) + (subs.length === 1 ? countIn(c) : 1);
     }
     // rounds by level
     const lvl = /\b(purple|brown|black|blue belt|higher belt|better|experienced|coach|instructor|bigger)\b/.test(c) ? 'higher'

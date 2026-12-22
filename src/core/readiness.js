@@ -37,7 +37,7 @@ export function areaEvidence(analysis) {
   const status = new Map();
   const rank = { leak: 3, shaky: 2, working: 1 };
   const set = (i, s, why) => { if (i == null) return; const cur = status.get(i); if (!cur || rank[s] > rank[cur.status]) status.set(i, { status: s, why }); };
-  for (const p of analysis.priorities) set(p.area.rubric, p.confidence === 'strong' ? 'leak' : 'shaky', p.headline);
+  for (const p of analysis.ranked || analysis.priorities) if (p.confidence !== 'early') set(p.area.rubric, p.confidence === 'strong' ? 'leak' : 'shaky', p.headline);
   for (const s of analysis.strengths) {
     if (s.id === 'finish' || s.id === 'landed') set(7, 'working', s.text);
   }

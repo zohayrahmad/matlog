@@ -65,6 +65,7 @@ export function saveSession(state, d) {
   };
   if (d.mood != null) fields.mood = d.mood;
   if (d.camp?.id) fields.camp = { id: d.camp.id, drill: !!d.camp.drill, outcome: d.camp.outcome || 'none' };
+  else if (existing?.camp) fields.camp = existing.camp;
   // Round length: only written when set here, and only when it fits inside the class.
   if (!existing || d.timingTouched) {
     const secs = d.roundMinutes > 0 ? Math.round(d.roundMinutes * 60) : null;

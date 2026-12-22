@@ -100,9 +100,10 @@ export function analyse(state, today = todayISO()) {
     .filter(p => p.score > 0.6)
     .sort((a, b) => b.score - a.score);
 
-  const priorities = ranked.slice(0, 4).map(p => describe(p, { sessions, window, tapsIn, hurt, today }));
+  const described = ranked.map(p => describe(p, { sessions, window, tapsIn, hurt, today }));
   return {
-    priorities,
+    priorities: described.slice(0, 4),
+    ranked: described,
     strengths: strengths(state, sessions, today),
     contradictions: contradictions(state, ranked, window, today),
     injuries: hurt,

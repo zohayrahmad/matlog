@@ -78,4 +78,12 @@ export function ics(state, today = todayISO()) {
   return lines.join('\r\n');
 }
 
+/** Weekdays trained at least twice in the last eight weeks, Monday first. */
+export function usualDays(state, today = todayISO()) {
+  const from = addDays(today, -56);
+  const counts = Array(7).fill(0);
+  for (const s of state.sessions) if (s.date > from && s.date <= today) counts[weekday(s.date)]++;
+  return counts.map((n, i) => (n >= 2 ? i : -1)).filter(i => i >= 0);
+}
+
 export const slotText = s => `${DAY_LONG[s.day]} ${s.time}`;

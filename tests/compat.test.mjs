@@ -165,3 +165,13 @@ test('rating history stays valid for 2.0 through rate and undo', () => {
   // analysis still runs on the result
   assert.ok(analyse(undone).priorities.length > 0);
 });
+
+test('the service worker precaches every file the app needs offline', async () => {
+  const fs = await import('node:fs');
+  const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const need = [];
+  const walk = dir => { for (const f of fs.readdirSync(new URL(`../${dir}/`, import.meta.url))) { const p = `${dir}/${f}`; if (fs.statSync(new URL('../' + p, import.meta.url)).isDirectory()) walk(p); else need.push(p); } };
+  for (const d of ['src', 'styles', 'fonts']) walk(d);
+  for (const f of need) assert.ok(sw.includes(`'./${f}'`), `sw.js is missing ${f}`);
+  for (const m of sw.matchAll(/'\.\/([^']+)'/g)) assert.ok(fs.existsSync(new URL('../' + m[1], import.meta.url)), `sw.js lists a missing file ${m[1]}`);
+});
