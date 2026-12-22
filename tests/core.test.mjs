@@ -50,7 +50,7 @@ test('brief: three concrete items from the top priority, rotating cues', () => {
   assert.equal(b0.items.length, 3);
   assert.deepEqual(b0.items.map(i => i.kind), ['Warm-up', 'Hunt', 'Ask']);
   assert.notEqual(b0.items[1].text, b1.items[1].text);
-  assert.match(b0.items[2].text, /legs/i);
+  assert.match(b0.items[2].text, /ashi garami, defending/);
 });
 
 test('caution surfaces a recent injury', () => {

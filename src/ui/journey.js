@@ -7,7 +7,7 @@ import { CampTape } from './today.js';
 import { openDrills } from './drills.js';
 import { openStudyLog } from './game.js';
 import { counted, rollStats, recent, tapSummary, subLabel, weeklySeries, bestStreak, perWeek, injuries, LEVELS } from '../core/stats.js';
-import { AREA, AREAS } from '../core/areas.js';
+import { AREA, AREAS, inferTags } from '../core/areas.js';
 import { COMMON_SUBS } from '../core/catalogue.js';
 import { newCamp, campProgress, campReview, campEnded } from '../core/camps.js';
 import { startCamp, closeCamp, abandonCamp, upsertComp, deleteComp, saveMatch, deleteMatch, addWeighIn } from '../core/ops.js';
@@ -52,7 +52,8 @@ export function Journey() {
       ${p.areas.map(a => html`<a class="list-row" href=${'#/game/area/' + RUBRIC_AREA[a.area]} style="text-decoration:none">
         <div class="main"><div class="t">${a.name}</div><div class="s">${a.evidence ? a.evidence.why : `${a.assessed}/3 checks rated`}</div></div>
         <${Lv} n=${Math.round(a.rated * 4)}/>
-        <span class=${'pill ' + (a.evidence?.status === 'leak' ? 'hot' : a.evidence?.status === 'shaky' ? 'warn' : a.evidence ? 'good' : '')} style="min-width:62px;text-align:center">${a.evidence?.status || '—'}</span>
+        ${a.evidence ? html`<span class=${'pill ' + (a.evidence.status === 'leak' ? 'hot' : a.evidence.status === 'shaky' ? 'warn' : 'good')} style="min-width:66px;text-align:center">${a.evidence.status}</span>`
+          : html`<span class="lbl faint" style="min-width:66px;text-align:center">Quiet</span>`}
       </a>`)}
     </section>
 
@@ -147,6 +148,8 @@ function CampBuilder() {
   const a = view.analysis();
   const today = todayISO();
   const options = a.priorities.slice(0, 3);
+  // Focus themes from Mat Log 2.0 live on as camp options.
+  const focus = (s.focus || []).map(f => ({ f, area: inferTags(f.theme)[0] })).filter(x => x.area && AREA[x.area]);
   const [pick, setPick] = useState(options[0]?.id || 'guard-retention');
   const [days, setDays] = useState(14);
   const comp = (s.comps || []).filter(c => c.date > today && daysBetween(today, c.date) <= 56).sort((x, y) => x.date.localeCompare(y.date))[0];
@@ -163,6 +166,8 @@ function CampBuilder() {
       <p>A camp is a short block on a single theme. The coach measures it from your debriefs, so all you do is train and log.</p></section>
     <section class="sec"><div class="lbl">Suggested by the coach</div>
       <div class="tiles" style="margin-top:8px">${options.map(o => html`<button class=${'tile' + (pick === o.id ? ' on' : '')} onClick=${() => setPick(o.id)}><span class="disp" style="font-size:28px">${o.title}</span><span class="h">${o.headline}</span></button>`)}</div>
+      ${focus.length ? html`<div class="lbl" style="margin-top:18px">Your focus list</div>
+        <div class="tiles" style="margin-top:8px">${focus.map(({ f, area }) => html`<button class=${'tile' + (pick === area ? ' on' : '')} style="min-height:70px" onClick=${() => setPick(area)}><span class="disp" style="font-size:24px">${f.theme}</span><span class="h">${f.success || AREA[area].label}</span></button>`)}</div>` : ''}
       <div class="lbl" style="margin-top:18px">Or choose any area</div>
       <div class="chips" style="margin-top:8px">${AREAS.filter(x => !x.umbrella).map(x => html`<${Chip} on=${pick === x.id} onClick=${() => setPick(x.id)}>${x.label}</${Chip}>`)}</div>
       ${comp ? html`<div class="field"><div class="lbl">Comp prep</div><button class=${'tile' + (forComp ? ' on' : '')} onClick=${() => setForComp(!forComp)}><span class="disp" style="font-size:24px">Build towards ${comp.name}</span><span class="h">Ends ${fmtDay(comp.date)}</span></button></div>` : ''}

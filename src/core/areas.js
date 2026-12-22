@@ -14,10 +14,10 @@ export const AREAS = [
     moves: ['l8', 'l2', 'l1', 'l5'],
     drill: { name: 'Boot & hide escapes', dose: '2 min each side, partner at 50%', secs: 240 },
     cues: [
+      'Ankle lock: boot the foot (toes to shin) and push their hips away',
       'Clear the knee line before you try to stand',
-      'Hide the heel: toes in, knee pointed at them',
-      'Turn into them, not away, when the heel is exposed',
-      'Never stand on a leg that is still trapped',
+      'Heel hook: hide the heel. Never spin blindly to escape',
+      'Don\'t stand on a leg that is still trapped between theirs',
       'Tap early. Knees don\'t grow back.',
     ],
     study: [
@@ -145,7 +145,7 @@ export const AREAS = [
     id: 'back-defence', label: 'Back defence', camp: 'Back defence', group: 'Escapes', kind: 'defence',
     subs: ['rnc'], position: 'back-bottom', rubric: 0, moves: ['e5', 'e6', 'd1'],
     drill: { name: 'Hand-fight and turn', dose: 'Partner hunts the choke, 3 × 1 min', secs: 180 },
-    cues: ['Two hands on the choking arm. Fight the hands first', 'Slide your shoulders to the mat on the bottom-hook side', 'Chin down, then clear the bottom hook'],
+    cues: ['Chin down, two hands on the choking arm. Win the hands first', 'Get your shoulders to the mat before you turn', 'Clear the bottom hook, then turn in to face them'],
     study: [
       study('Back escapes', 'Lachlan Giles back escape', 'Lachlan Giles'),
       study('Rear naked choke defence', 'rear naked choke defense hand fighting', 'Various'),
@@ -169,7 +169,7 @@ export const AREAS = [
     subs: ['armbar', 'kimura', 'americana'], noun: 'Arm locks', position: null, rubric: 1,
     moves: ['d2', 'd5'],
     drill: { name: 'Armbar escape reps', dose: 'Stack and hitchhiker, 5 each side', secs: 150 },
-    cues: ['Hide your elbows. Never post a straight arm', 'Connect your hands before they break the grip', 'Stack and turn your thumb to the mat', 'Tap early, tap often'],
+    cues: ['Hide your elbows. Never post a straight arm', 'Connect your hands before they break the grip', 'Armbar: stack them, or point your thumb down and rotate out (hitchhiker)', 'Tap early, tap often'],
     study: [
       study('Armbar escapes', 'armbar escape stack hitchhiker details', 'Various'),
       study('Kimura defence', 'kimura defense escape no gi', 'Various'),
@@ -235,17 +235,17 @@ export const SUB_PLURAL = { rnc: 'Rear naked chokes', armbar: 'Armbars', triangl
 
 /* Positional starts: where a round begins, and what counts as a win there. */
 export const POSITIONS = [
-  { id: 'mount-bottom', label: 'Bottom mount', win: 'Escaped', area: 'mount-bottom' },
-  { id: 'side-bottom', label: 'Bottom side', win: 'Escaped', area: 'side-bottom' },
-  { id: 'back-bottom', label: 'Back defence', win: 'Escaped', area: 'back-defence' },
-  { id: 'legs-bottom', label: 'Legs (defending)', win: 'Escaped', area: 'leg-locks' },
-  { id: 'guard-bottom', label: 'Guard (retaining)', win: 'Retained', area: 'guard-retention' },
-  { id: 'half-bottom', label: 'Bottom half', win: 'Swept', area: 'sweeps' },
-  { id: 'passing', label: 'Passing', win: 'Passed', area: 'passing' },
-  { id: 'side-top', label: 'Top side', win: 'Held', area: 'top-control' },
-  { id: 'mount-top', label: 'Top mount', win: 'Held', area: 'top-control' },
-  { id: 'back-top', label: 'Back (attacking)', win: 'Finished', area: 'finishing' },
-  { id: 'standing', label: 'Standing', win: 'Took down', area: 'standup' },
+  { id: 'mount-bottom', label: 'Bottom mount', start: 'under mount', win: 'Escaped', area: 'mount-bottom' },
+  { id: 'side-bottom', label: 'Bottom side', start: 'under side control', win: 'Escaped', area: 'side-bottom' },
+  { id: 'back-bottom', label: 'Back defence', start: 'with your back taken', win: 'Escaped', area: 'back-defence' },
+  { id: 'legs-bottom', label: 'Ashi, defending', start: 'in ashi garami, defending', win: 'Escaped', area: 'leg-locks' },
+  { id: 'guard-bottom', label: 'Guard, retaining', start: 'in open guard, retaining', win: 'Retained', area: 'guard-retention' },
+  { id: 'half-bottom', label: 'Bottom half', start: 'on the bottom of half guard', win: 'Swept', area: 'sweeps' },
+  { id: 'passing', label: 'Passing', start: 'passing open guard', win: 'Passed', area: 'passing' },
+  { id: 'side-top', label: 'Top side', start: 'on top in side control', win: 'Held', area: 'top-control' },
+  { id: 'mount-top', label: 'Top mount', start: 'mounted', win: 'Held', area: 'top-control' },
+  { id: 'back-top', label: 'Back, attacking', start: 'on their back', win: 'Finished', area: 'finishing' },
+  { id: 'standing', label: 'Standing', start: 'standing', win: 'Took down', area: 'standup' },
 ];
 export const POSITION = Object.fromEntries(POSITIONS.map(p => [p.id, p]));
 

@@ -68,7 +68,7 @@ export function analyse(state, today = todayISO()) {
       const area = POSITION[p.pos]?.area;
       if (!area) continue;
       const w = { loss: 1.2, even: 0.4, win: -0.8 }[p.result] ?? 0;
-      add(area, w * decay(age, 30), { kind: 'positional', date: s.date, text: `Positional from ${POSITION[p.pos].label.toLowerCase()}: ${p.result === 'win' ? POSITION[p.pos].win.toLowerCase() : p.result === 'even' ? 'stalemate' : 'lost it'}` });
+      add(area, w * decay(age, 30), { kind: 'positional', date: s.date, text: `Positional round ${POSITION[p.pos].start}: ${p.result === 'win' ? POSITION[p.pos].win.toLowerCase() : p.result === 'even' ? 'stalemate' : 'lost it'}` });
     }
   });
 
@@ -241,7 +241,7 @@ export function brief(state, { camp, priorities, today = todayISO(), sessionsSin
       ? { kind: 'Hunt', text: pending.takeaway, sub: `From your study: ${pending.title}`, studyId: pending.id }
       : { kind: 'Hunt', text: cue, sub: `${camp ? 'Camp' : 'Priority'} · ${top.label.toLowerCase()}` },
     pos
-      ? { kind: 'Ask', text: `2 rounds starting in ${pos.label.toLowerCase()}`, sub: `Positional · count how often you ${pos.win.toLowerCase().replace('/', ' or ')}`, position: pos.id }
+      ? { kind: 'Ask', text: `2 rounds starting ${pos.start}`, sub: `Positional round · count how often you ${pos.win.toLowerCase()}`, position: pos.id }
       : { kind: 'Ask', text: top.cues[(sessionsSinceStart + 1) % top.cues.length], sub: 'One round at 70% on just this' },
   ];
   return { area: top, items };

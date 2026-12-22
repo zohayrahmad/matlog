@@ -78,7 +78,7 @@ export function campProgress(state, camp, today = todayISO()) {
         const label = POSITION[o.position]?.win || 'Won';
         return { ...o, label: 'Positional reps', value: reps.length, wins,
           show: reps.length ? `${wins}/${reps.length}` : '0',
-          detail: reps.length ? `From ${POSITION[o.position]?.label.toLowerCase()}: ${label.toLowerCase()} ${wins} of ${reps.length}. Target ${o.target} reps.` : `Start rounds from ${POSITION[o.position]?.label.toLowerCase()}. Target ${o.target} reps.`,
+          detail: reps.length ? `Starting ${POSITION[o.position]?.start}: ${label.toLowerCase()} ${wins} of ${reps.length}. Target ${o.target} reps.` : `Ask for rounds starting ${POSITION[o.position]?.start}. Target ${o.target} reps.`,
           pct: Math.min(1, reps.length / o.target), done: reps.length >= o.target };
       }
       case 'drill': {

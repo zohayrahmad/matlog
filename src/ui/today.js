@@ -83,7 +83,7 @@ function NextSession() {
   const c = view.caution();
   const next = upcoming(s, 1)[0];
   const today = todayISO();
-  const when = next ? (next.date === today ? (next.live ? 'On now' : 'Today') : daysBetween(today, next.date) === 1 ? 'Tomorrow' : DAY_SHORT[next.day]) : null;
+  const when = next ? (next.date === today ? (next.live ? 'On now' : 'Today') : daysBetween(today, next.date) === 1 ? 'Tomorrow' : daysBetween(today, next.date) >= 7 ? `Next ${DAY_SHORT[next.day]}` : DAY_SHORT[next.day]) : null;
   const usual = next ? [] : usualDays(s);
   return html`<section class="inv" aria-label="Next session brief">
     <div class="inv-top">

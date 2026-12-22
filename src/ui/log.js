@@ -31,7 +31,7 @@ export function Log({ route }) {
   let lastMonth = '';
   return html`<div class="screen">
     <div class="title-row"><h1 class="disp">Training log</h1>
-      <p class="muted">${t.count} sessions · ${Math.round(t.hours)} hours · ${t.rounds} rounds${t.estimated ? html` <span class="faint">(${t.estimated} without a length are estimated)</span>` : ''}</p></div>
+      <p class="muted">${t.count} sessions · ${Math.round(t.hours)} hours · ${t.rounds} rounds${t.estimated ? html` <span class="faint">(${t.estimated} without a length ${t.estimated === 1 ? 'is' : 'are'} estimated)</span>` : ''}</p></div>
 
     <section class="sec">
       <div class="row between" style="margin-bottom:10px">

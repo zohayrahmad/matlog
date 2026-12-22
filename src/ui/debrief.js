@@ -280,7 +280,7 @@ function CampPanel({ d, set, camp }) {
     <div class="lbl" style="margin-top:18px">In live rounds</div>
     <div class="grid3" style="margin-top:8px">${[['none', 'Didn\'t come up'], ['tried', 'Tried it'], ['worked', 'It worked']].map(([v, l]) =>
       html`<button class=${'tile' + (c.outcome === v ? ' on' : '')} style="min-height:72px" onClick=${() => setC({ outcome: v })}><span class="disp" style="font-size:21px">${l}</span></button>`)}</div>
-    ${pos && html`<div class="lbl" style="margin-top:18px">Positional rounds from ${pos.label.toLowerCase()}</div>
+    ${pos && html`<div class="lbl" style="margin-top:18px">Positional rounds starting ${pos.start}</div>
       <div class="grid3" style="margin-top:8px">
         <button class="btn volt" onClick=${() => addRep('win')}>${pos.win.split('/')[0]}</button>
         <button class="btn ghost" onClick=${() => addRep('even')}>Stalled</button>
