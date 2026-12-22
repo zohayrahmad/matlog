@@ -1,8 +1,9 @@
 {
   "name": "matlog",
   "private": true,
-  "description": "Personal BJJ training log (static web app, no build step)",
+  "type": "module",
+  "description": "Personal no-gi BJJ training coach (static web app, no build step)",
   "scripts": {
-    "test": "node --test tests/app.test.mjs"
+    "test": "node --test tests/*.test.mjs"
   }
 }
